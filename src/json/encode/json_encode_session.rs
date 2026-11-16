@@ -96,7 +96,10 @@ where
     #[must_use]
     pub fn borrowing_value(value: &'a mut JsonValueBudget<R, Q>) -> Self {
         Self {
-            storage: EncodeStorage::Borrowed { output: None, value },
+            storage: EncodeStorage::Borrowed {
+                output: None,
+                value,
+            },
         }
     }
 
@@ -114,7 +117,10 @@ where
     /// and stages value accounting through `value` until commit.
     #[inline]
     #[must_use]
-    pub fn borrowing_output(output: &'a mut ResourceBudget<R, Q>, value: &'a mut JsonValueBudget<R, Q>) -> Self {
+    pub fn borrowing_output(
+        output: &'a mut ResourceBudget<R, Q>,
+        value: &'a mut JsonValueBudget<R, Q>,
+    ) -> Self {
         Self {
             storage: EncodeStorage::Borrowed {
                 output: Some(output),
@@ -140,7 +146,10 @@ where
     #[inline]
     #[must_use]
     pub fn from_limits(limits: JsonEncodeLimits<R, Q>) -> Self {
-        let output = limits.output_bytes_limit().cloned().map(ResourceBudget::from_limit);
+        let output = limits
+            .output_bytes_limit()
+            .cloned()
+            .map(ResourceBudget::from_limit);
         let value = JsonValueBudget::new(limits.into_value_limits());
         Self {
             storage: EncodeStorage::Owned { output, value },

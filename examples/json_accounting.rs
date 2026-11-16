@@ -26,7 +26,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut attempt = session.begin_value();
     attempt.try_consume_input_bytes(raw.len())?;
     attempt.try_consume_normalized_input_bytes(raw.len())?;
-    attempt.try_admit(JsonMeasurement::Object { depth: 1, entries: 1 })?;
+    attempt.try_admit(JsonMeasurement::Object {
+        depth: 1,
+        entries: 1,
+    })?;
     attempt.try_admit(JsonMeasurement::Key { bytes: 4 })?;
     attempt.try_admit(JsonMeasurement::String { depth: 2, bytes: 3 })?;
     attempt.commit()?;

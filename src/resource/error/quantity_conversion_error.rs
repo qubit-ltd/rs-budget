@@ -47,7 +47,10 @@ impl QuantityConversionError {
     /// A failure retaining the measurement or lower bound and target type.
     #[inline]
     pub const fn new(measurement: QuantityMeasurement, target: &'static str) -> Self {
-        Self { measurement, target }
+        Self {
+            measurement,
+            target,
+        }
     }
 
     /// Returns the native measurement that could not be represented.

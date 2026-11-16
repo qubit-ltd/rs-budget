@@ -113,9 +113,12 @@ where
     /// without the payload limit from which it was initialized.
     #[inline]
     pub fn used_payload_bytes(&self) -> Option<Q> {
-        self.state
-            .remaining_payload_bytes()
-            .map(|remaining| self.limits.max_payload_bytes().expect("configured payload limit") - remaining)
+        self.state.remaining_payload_bytes().map(|remaining| {
+            self.limits
+                .max_payload_bytes()
+                .expect("configured payload limit")
+                - remaining
+        })
     }
 
     /// Returns the committed payload capacity that remains available.

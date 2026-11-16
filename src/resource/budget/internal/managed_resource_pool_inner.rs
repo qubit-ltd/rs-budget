@@ -61,7 +61,9 @@ where
     /// A guard for the synchronized available quantity. A poisoned lock is
     /// recovered because the protected critical sections only update `Q`.
     pub(in crate::resource::budget) fn lock_available(&self) -> MutexGuard<'_, Q> {
-        self.available.lock().unwrap_or_else(|error| error.into_inner())
+        self.available
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
     }
 
     /// Returns acquired capacity to this state without allowing Drop to panic.
