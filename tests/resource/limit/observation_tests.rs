@@ -15,11 +15,7 @@ fn test_observation_reports_exactness_and_lower_bound() {
     let exact = Observation::Exact(4_u64);
     let lower_bound = Observation::AtLeast(5_u64);
 
-    assert_eq!(
-        exact.exact(),
-        Some(4),
-        "exact observations should expose their value"
-    );
+    assert_eq!(exact.exact(), Some(4), "exact observations should expose their value");
     assert_eq!(
         exact.lower_bound(),
         4,

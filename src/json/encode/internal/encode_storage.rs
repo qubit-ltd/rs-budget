@@ -53,12 +53,7 @@ where
     /// unconfigured.
     #[must_use = "the borrowed budgets must be used by the encode attempt"]
     #[inline]
-    pub(crate) fn split(
-        &mut self,
-    ) -> (
-        Option<&mut ResourceBudget<R, Q>>,
-        &mut JsonValueBudget<R, Q>,
-    ) {
+    pub(crate) fn split(&mut self) -> (Option<&mut ResourceBudget<R, Q>>, &mut JsonValueBudget<R, Q>) {
         match self {
             Self::Owned { output, value } => (output.as_mut(), value),
             Self::Borrowed { output, value } => (output.as_deref_mut(), value),

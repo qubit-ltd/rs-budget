@@ -92,10 +92,7 @@ fn test_big_integer_accessors_and_unconfigured_limits() {
         .significant_decimal_digits_limit(ResourceLimit::new(TestResource::Digits, 3_u64))
         .build();
     assert_eq!(limits.magnitude_bits_limit().unwrap().maximum(), 8);
-    assert_eq!(
-        limits.significant_decimal_digits_limit().unwrap().maximum(),
-        3
-    );
+    assert_eq!(limits.significant_decimal_digits_limit().unwrap().maximum(), 3);
     BigIntegerLimits::<TestResource>::builder()
         .build()
         .check(&BigInt::from(123456))
@@ -164,9 +161,7 @@ fn test_u128_maximum_digit_limit_does_not_overflow_estimate() {
     let limits = BigIntegerLimits::<TestResource, u128>::builder()
         .significant_decimal_digits_limit(ResourceLimit::new(TestResource::Digits, u128::MAX))
         .build();
-    limits
-        .check(&value)
-        .expect("small integer fits the maximum u128 limit");
+    limits.check(&value).expect("small integer fits the maximum u128 limit");
 }
 
 #[test]
@@ -176,12 +171,8 @@ fn test_narrow_magnitude_limit_keeps_bit_error_precedence() {
         .magnitude_bits_limit(ResourceLimit::new("bits", 255_u8))
         .significant_decimal_digits_limit(ResourceLimit::new("digits", 100_u8))
         .build();
-    let error = limits
-        .check(&value)
-        .expect_err("257 magnitude bits do not fit u8");
-    let source = error
-        .quantity_error()
-        .expect("bit measurement cannot fit u8");
+    let error = limits.check(&value).expect_err("257 magnitude bits do not fit u8");
+    let source = error.quantity_error().expect("bit measurement cannot fit u8");
     assert_eq!(source.measurement(), QuantityMeasurement::U64(257));
     assert_eq!(source.target(), "u8");
 }
@@ -229,14 +220,9 @@ fn test_decimal_digit_boundaries_around_powers_of_ten() {
             (&power + 1, exponent as usize + 1),
         ] {
             let limits = BigIntegerLimits::builder()
-                .significant_decimal_digits_limit(ResourceLimit::new(
-                    TestResource::Digits,
-                    digits as u64,
-                ))
+                .significant_decimal_digits_limit(ResourceLimit::new(TestResource::Digits, digits as u64))
                 .build();
-            limits
-                .check(&value)
-                .expect("value fits its exact decimal digit count");
+            limits.check(&value).expect("value fits its exact decimal digit count");
         }
     }
 }

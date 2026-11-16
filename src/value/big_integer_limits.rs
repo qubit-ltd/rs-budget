@@ -178,9 +178,8 @@ where
         F: FnOnce() -> usize,
     {
         if let Some(limit) = self.max_magnitude_bits.as_ref() {
-            let bits = Q::try_from_u64(magnitude_bits).map_err(|source| {
-                MeasuredBudgetError::quantity(limit.resource().clone(), source)
-            })?;
+            let bits = Q::try_from_u64(magnitude_bits)
+                .map_err(|source| MeasuredBudgetError::quantity(limit.resource().clone(), source))?;
             limit.check(bits).map_err(MeasuredBudgetError::from)?;
         }
         if let Some(limit) = self.max_significant_decimal_digits.as_ref() {
@@ -270,18 +269,10 @@ where
     let lower = (magnitude_bits - 1) / 4 + 1;
     if u128::from(lower) > wide_maximum {
         return match Q::try_from_u64(lower) {
-            Ok(observed) => {
-                Err(
-                    LimitExceededError::at_least(limit.resource().clone(), observed, maximum)
-                        .into(),
-                )
-            }
+            Ok(observed) => Err(LimitExceededError::at_least(limit.resource().clone(), observed, maximum).into()),
             Err(source) => Err(MeasuredBudgetError::quantity(
                 limit.resource().clone(),
-                QuantityConversionError::new(
-                    QuantityMeasurement::AtLeastU64(lower),
-                    source.target(),
-                ),
+                QuantityConversionError::new(QuantityMeasurement::AtLeastU64(lower), source.target()),
             )),
         };
     }
@@ -308,8 +299,7 @@ mod tests {
     #[test]
     fn test_digit_estimates_skip_formatting_when_decisive() {
         let fits = ResourceLimit::new("digits", 100_u8);
-        check_decimal_digits(&fits, 257, || panic!("must not format"))
-            .expect("upper estimate is within the maximum");
+        check_decimal_digits(&fits, 257, || panic!("must not format")).expect("upper estimate is within the maximum");
 
         let exceeds = ResourceLimit::new("digits", 255_u8);
         let error = check_decimal_digits(&exceeds, 16_385, || panic!("must not format"))
