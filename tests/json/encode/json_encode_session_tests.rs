@@ -25,7 +25,9 @@ fn test_owned_encode_session_accepts_borrowed_resource_identity() {
     let mut session = JsonEncodeSession::from_limits(limits);
     {
         let mut attempt = session.begin_value();
-        attempt.try_consume_output_bytes(2).expect("exact output budget fits");
+        attempt
+            .try_consume_output_bytes(2)
+            .expect("exact output budget fits");
         attempt.commit().expect("empty value accounting commits");
     }
     {
@@ -56,7 +58,10 @@ fn test_encode_attempt_drop_keeps_output_and_rolls_back_value() {
             .try_admit(JsonMeasurement::Null { depth: 1 })
             .expect("value fits");
     }
-    assert_eq!(session.output_budget().expect("configured output").used(), 3);
+    assert_eq!(
+        session.output_budget().expect("configured output").used(),
+        3
+    );
     assert_eq!(session.value_budget().used_nodes(), Some(0));
 }
 
@@ -64,8 +69,11 @@ fn test_encode_attempt_drop_keeps_output_and_rolls_back_value() {
 /// publishing staged value accounting.
 #[test]
 fn test_encode_attempt_poisoned_commit_returns_error() {
-    let mut session =
-        JsonEncodeSession::from_limits(JsonEncodeLimits::<JsonResource, usize>::builder().max_nodes(1).build());
+    let mut session = JsonEncodeSession::from_limits(
+        JsonEncodeLimits::<JsonResource, usize>::builder()
+            .max_nodes(1)
+            .build(),
+    );
     let mut attempt = session.begin_value();
     attempt
         .try_admit(JsonMeasurement::Null { depth: 1 })
@@ -74,7 +82,9 @@ fn test_encode_attempt_poisoned_commit_returns_error() {
         .try_admit(JsonMeasurement::Null { depth: 1 })
         .expect_err("second value poisons the attempt");
 
-    let commit_error = attempt.commit().expect_err("poisoned encode attempt cannot commit");
+    let commit_error = attempt
+        .commit()
+        .expect_err("poisoned encode attempt cannot commit");
 
     assert_eq!(commit_error.resource(), first_error.resource());
     assert_eq!(session.value_budget().used_nodes(), Some(0));
@@ -95,7 +105,9 @@ fn test_encode_attempt_checks_output_and_reuses_session() {
     first.check_output_bytes(4).expect("output fits");
     assert_eq!(first.output_budget().expect("configured output").used(), 0);
     first.try_consume_output_bytes(3).expect("output fits");
-    first.try_admit(JsonMeasurement::Null { depth: 1 }).expect("value fits");
+    first
+        .try_admit(JsonMeasurement::Null { depth: 1 })
+        .expect("value fits");
     assert_eq!(first.used_nodes(), Some(1));
     first.commit().expect("first attempt commits");
 
@@ -105,7 +117,10 @@ fn test_encode_attempt_checks_output_and_reuses_session() {
         .expect("value fits");
     second.commit().expect("second attempt commits");
 
-    assert_eq!(session.output_budget().expect("configured output").used(), 3);
+    assert_eq!(
+        session.output_budget().expect("configured output").used(),
+        3
+    );
     assert_eq!(session.value_budget().used_nodes(), Some(2));
 }
 
@@ -143,10 +158,15 @@ fn test_encode_attempt_split_mut_allows_output_and_value_accounting() {
         .expect("configured output")
         .try_consume_usize(4)
         .expect("output fits");
-    value.try_admit(JsonMeasurement::Null { depth: 1 }).expect("value fits");
+    value
+        .try_admit(JsonMeasurement::Null { depth: 1 })
+        .expect("value fits");
     attempt.commit().expect("attempt commits");
 
-    assert_eq!(session.output_budget().expect("configured output").used(), 4);
+    assert_eq!(
+        session.output_budget().expect("configured output").used(),
+        4
+    );
     assert_eq!(session.value_budget().used_nodes(), Some(1));
 }
 
@@ -182,7 +202,10 @@ fn test_encode_session_accessors_report_configured_budgets() {
             .build(),
     );
     assert_eq!(session.max_output_bytes(), Some(8));
-    assert!(session.output_budget().is_some(), "output budget is configured");
+    assert!(
+        session.output_budget().is_some(),
+        "output budget is configured"
+    );
     assert!(
         session.value_budget().used_nodes().is_none(),
         "value budget has no node limit"
@@ -191,7 +214,10 @@ fn test_encode_session_accessors_report_configured_budgets() {
     let mut value = JsonValueLimits::<JsonResource, usize>::new().budget();
     let session = JsonEncodeSession::borrowing_value(&mut value);
     assert_eq!(session.max_output_bytes(), None);
-    assert!(session.output_budget().is_none(), "output budget is unconfigured");
+    assert!(
+        session.output_budget().is_none(),
+        "output budget is unconfigured"
+    );
 }
 
 /// Verifies that a session borrowing output retains accepted output when its
@@ -231,7 +257,10 @@ fn test_encode_attempt_output_error_is_atomic() {
             attempt.try_consume_output_bytes(3).is_err(),
             "output charge exceeds the configured limit"
         );
-        assert_eq!(attempt.output_budget().expect("configured output").used(), 0);
+        assert_eq!(
+            attempt.output_budget().expect("configured output").used(),
+            0
+        );
         attempt
             .try_admit(JsonMeasurement::Null { depth: 1 })
             .expect("value fits");
@@ -258,6 +287,9 @@ fn test_encode_attempt_panic_keeps_output_and_rolls_back_value() {
         panic!("abort encode after accounting");
     }));
     assert!(result.is_err(), "encoding attempt panic is caught");
-    assert_eq!(session.output_budget().expect("configured output").used(), 3);
+    assert_eq!(
+        session.output_budget().expect("configured output").used(),
+        3
+    );
     assert_eq!(session.value_budget().used_nodes(), Some(0));
 }

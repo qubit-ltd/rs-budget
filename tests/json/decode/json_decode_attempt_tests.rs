@@ -23,7 +23,9 @@ fn test_decode_attempt_drop_preserves_input_only() {
     );
     {
         let mut attempt = session.begin_value();
-        attempt.try_consume_input_bytes(2).expect("input charge fits");
+        attempt
+            .try_consume_input_bytes(2)
+            .expect("input charge fits");
         attempt
             .try_admit(JsonMeasurement::Null { depth: 1 })
             .expect("value admission fits");
@@ -42,7 +44,9 @@ fn test_decode_attempt_can_consume_input_bytes() {
             .build(),
     );
     let mut attempt = session.begin_value();
-    attempt.try_consume_input_bytes(3).expect("input charge fits");
+    attempt
+        .try_consume_input_bytes(3)
+        .expect("input charge fits");
     attempt
         .try_consume_normalized_input_bytes(2)
         .expect("normalized input charge fits");
@@ -74,11 +78,17 @@ fn test_decode_attempt_usage_includes_committed_value_state() {
     }
     {
         let mut attempt = session.begin_value();
-        assert_eq!((attempt.used_nodes(), attempt.used_payload_bytes()), (Some(1), Some(2)));
+        assert_eq!(
+            (attempt.used_nodes(), attempt.used_payload_bytes()),
+            (Some(1), Some(2))
+        );
         attempt
             .try_admit(JsonMeasurement::String { depth: 1, bytes: 3 })
             .expect("second string admission fits");
-        assert_eq!((attempt.used_nodes(), attempt.used_payload_bytes()), (Some(2), Some(5)));
+        assert_eq!(
+            (attempt.used_nodes(), attempt.used_payload_bytes()),
+            (Some(2), Some(5))
+        );
     }
     assert_eq!(session.value_budget().used_nodes(), Some(1));
     assert_eq!(session.value_budget().used_payload_bytes(), Some(2));

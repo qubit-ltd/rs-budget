@@ -56,7 +56,10 @@ fn assert_atomicity_concepts(document: &str, concepts: &[&str; 7]) {
 /// Verifies both README files show the public value-transaction example.
 #[test]
 fn test_readmes_document_value_transaction_example() {
-    for readme in [include_str!("../../README.md"), include_str!("../../README.zh_CN.md")] {
+    for readme in [
+        include_str!("../../README.md"),
+        include_str!("../../README.zh_CN.md"),
+    ] {
         let measurement_import = ["use qubit_budget", "::json::JsonMeasurement;"].concat();
         let limits_import = ["use qubit_budget", "::json::JsonValueLimits;"].concat();
         assert!(readme.contains(&measurement_import));
@@ -105,8 +108,14 @@ fn test_guides_explain_poisoned_value_transactions() {
 #[test]
 fn test_all_documents_state_attempt_boundaries_and_atomicity_matrix() {
     let documents = [
-        (include_str!("../../doc/user_guide.md"), &ENGLISH_MATRIX_CONCEPTS),
-        (include_str!("../../doc/user_guide.zh_CN.md"), &CHINESE_MATRIX_CONCEPTS),
+        (
+            include_str!("../../doc/user_guide.md"),
+            &ENGLISH_MATRIX_CONCEPTS,
+        ),
+        (
+            include_str!("../../doc/user_guide.zh_CN.md"),
+            &CHINESE_MATRIX_CONCEPTS,
+        ),
     ];
     for (document, concepts) in documents {
         assert_atomicity_concepts(document, concepts);
@@ -114,14 +123,21 @@ fn test_all_documents_state_attempt_boundaries_and_atomicity_matrix() {
         assert!(document.contains("Vec"));
         assert!(document.contains("success-only") || document.contains("只在成功时计费"));
         assert!(document.contains("accepted prefix"));
-        assert!(normalized_document.contains("raw input") || normalized_document.contains("raw and normalized input"));
+        assert!(
+            normalized_document.contains("raw input")
+                || normalized_document.contains("raw and normalized input")
+        );
         assert!(normalized_document.contains("normalized input"));
         assert!(document.contains("callback"));
         assert!(document.contains("Hasher"));
         assert!(normalized_document.contains("higher-level"));
         assert!(document.contains("transaction"));
         assert!(document.contains("commit"));
-        assert!(normalized_document.contains("drop") || document.contains("丢弃") || document.contains("回滚"));
+        assert!(
+            normalized_document.contains("drop")
+                || document.contains("丢弃")
+                || document.contains("回滚")
+        );
     }
     let english_guide = include_str!("../../doc/user_guide.md");
     let chinese_guide = include_str!("../../doc/user_guide.zh_CN.md");
@@ -185,7 +201,9 @@ fn test_documented_transaction_and_attempt_contracts_compile() {
     );
     {
         let mut attempt = encode.begin_value();
-        attempt.try_consume_output_bytes(2).expect("accepted output fits");
+        attempt
+            .try_consume_output_bytes(2)
+            .expect("accepted output fits");
         attempt
             .try_admit(JsonMeasurement::Null { depth: 1 })
             .expect("staged value fits");
@@ -224,7 +242,8 @@ fn test_feature_gated_public_api_declares_docsrs_feature() {
     assert!(lib.contains("#[cfg_attr(docsrs, doc(cfg(feature = \"json\")))]\npub mod json;"));
     assert_eq!(
         2,
-        lib.matches("#[cfg_attr(docsrs, doc(cfg(feature = \"time\")))]").count()
+        lib.matches("#[cfg_attr(docsrs, doc(cfg(feature = \"time\")))]")
+            .count()
     );
     assert_eq!(
         2,
@@ -236,10 +255,9 @@ fn test_feature_gated_public_api_declares_docsrs_feature() {
         lib.matches("#[cfg_attr(docsrs, doc(cfg(feature = \"big-decimal\")))]")
             .count()
     );
-    assert!(
-        include_str!("../../src/time/mod.rs")
-            .contains("#[cfg_attr(docsrs, doc(cfg(feature = \"time\")))]\npub use time_budget::TimeBudget;")
-    );
+    assert!(include_str!("../../src/time/mod.rs").contains(
+        "#[cfg_attr(docsrs, doc(cfg(feature = \"time\")))]\npub use time_budget::TimeBudget;"
+    ));
     assert!(include_str!("../../src/value/mod.rs").contains(
         "#[cfg_attr(docsrs, doc(cfg(feature = \"big-integer\")))]\npub use big_integer_limits::BigIntegerLimits;"
     ));
@@ -252,7 +270,10 @@ fn test_feature_gated_public_api_declares_docsrs_feature() {
 /// both languages and link to their detailed guide.
 #[test]
 fn test_documents_explain_lower_bound_measurements_and_borrowed_identities() {
-    for readme in [include_str!("../../README.md"), include_str!("../../README.zh_CN.md")] {
+    for readme in [
+        include_str!("../../README.md"),
+        include_str!("../../README.zh_CN.md"),
+    ] {
         assert!(readme.contains("AtLeastU64"));
         assert!(readme.contains("0.10"));
     }

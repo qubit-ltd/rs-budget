@@ -67,7 +67,10 @@ fn document_snippets(document: &str, name: &str) -> Vec<(usize, String)> {
                 current = Some((next_index, "```".to_owned(), String::new()));
                 next_index += 1;
             } else if info.starts_with("rust") {
-                panic!("{name}: unsupported Rust fence mode at line {}: {info}", line_index + 1);
+                panic!(
+                    "{name}: unsupported Rust fence mode at line {}: {info}",
+                    line_index + 1
+                );
             }
         }
     }
@@ -88,7 +91,12 @@ fn parse_manifest(root: &Path) -> Vec<Snippet> {
             continue;
         }
         let fields = line.split('\t').collect::<Vec<_>>();
-        assert_eq!(fields.len(), 4, "fixture line {} must have four fields", line_index + 1);
+        assert_eq!(
+            fields.len(),
+            4,
+            "fixture line {} must have four fields",
+            line_index + 1
+        );
         let document = fields[0];
         assert!(DOCUMENTS.contains(&document), "unknown document {document}");
         let index = fields[1]
@@ -100,12 +108,17 @@ fn parse_manifest(root: &Path) -> Vec<Snippet> {
             fields[2].split(',').map(str::to_owned).collect()
         };
         assert!(
-            features.iter().all(|feature| matches!(feature.as_str(), "json")),
+            features
+                .iter()
+                .all(|feature| matches!(feature.as_str(), "json")),
             "unsupported documentation feature list on line {}",
             line_index + 1
         );
         assert_eq!(fields[3], "run", "only executable snippets are supported");
-        assert!(seen.insert((document.to_owned(), index)), "duplicate fixture row");
+        assert!(
+            seen.insert((document.to_owned(), index)),
+            "duplicate fixture row"
+        );
         let source = fs::read_to_string(root.join(document)).expect("read listed document");
         let extracted = document_snippets(&source, document);
         let snippet = extracted
@@ -138,7 +151,13 @@ fn parse_manifest(root: &Path) -> Vec<Snippet> {
 fn heading_slug(heading: &str) -> String {
     let mut slug = String::new();
     let mut dash_pending = false;
-    for character in heading.trim().trim_start_matches('#').trim().to_lowercase().chars() {
+    for character in heading
+        .trim()
+        .trim_start_matches('#')
+        .trim()
+        .to_lowercase()
+        .chars()
+    {
         if character.is_alphanumeric() || character == '_' || character == '-' {
             if dash_pending && !slug.is_empty() && !slug.ends_with('-') {
                 slug.push('-');
@@ -189,12 +208,20 @@ fn check_relative_links(root: &Path, document_name: &str) {
             }
             continue;
         }
-        let linked = document_path.parent().unwrap().join(path_part.replace("%20", " "));
+        let linked = document_path
+            .parent()
+            .unwrap()
+            .join(path_part.replace("%20", " "));
         assert!(
             linked.exists(),
             "{document_name}:{line_number}: missing local target {path_part}"
         );
-        if !fragment.is_empty() && linked.is_file() && linked.extension().is_some_and(|extension| extension == "md") {
+        if !fragment.is_empty()
+            && linked.is_file()
+            && linked
+                .extension()
+                .is_some_and(|extension| extension == "md")
+        {
             let linked_document = fs::read_to_string(&linked).expect("read linked markdown target");
             let linked_headings = linked_document
                 .lines()
@@ -225,7 +252,10 @@ fn regexless_links(document: &str) -> Vec<(usize, String)> {
         while let Some(open) = rest.find("](") {
             let after = &rest[open + 2..];
             if let Some(close) = after.find(')') {
-                links.push((line_index + 1, after[..close].trim_matches(['<', '>']).to_owned()));
+                links.push((
+                    line_index + 1,
+                    after[..close].trim_matches(['<', '>']).to_owned(),
+                ));
                 rest = &after[close + 1..];
             } else {
                 break;
@@ -265,13 +295,17 @@ fn run_group(root: &Path, features: &[String], snippets: &[Snippet]) {
             snippet.index
         );
         assert!(
-            !snippet.source.lines().any(|line| line.trim_start().starts_with("# ")),
+            !snippet
+                .source
+                .lines()
+                .any(|line| line.trim_start().starts_with("# ")),
             "{} Rust block {} must not contain hidden lines",
             snippet.document,
             snippet.index
         );
         let binary = format!("snippet_{serial}");
-        fs::write(bins.join(format!("{binary}.rs")), &snippet.source).expect("write original documentation snippet");
+        fs::write(bins.join(format!("{binary}.rs")), &snippet.source)
+            .expect("write original documentation snippet");
         binaries.push(binary);
     }
 
@@ -325,7 +359,10 @@ fn test_documentation_rust_blocks_build_and_run_verbatim() {
     let snippets = parse_manifest(&root);
     let mut groups: BTreeMap<Vec<String>, Vec<Snippet>> = BTreeMap::new();
     for snippet in snippets {
-        groups.entry(snippet.features.clone()).or_default().push(snippet);
+        groups
+            .entry(snippet.features.clone())
+            .or_default()
+            .push(snippet);
     }
     for (features, snippets) in groups {
         run_group(&root, &features, &snippets);
@@ -336,8 +373,8 @@ fn test_documentation_rust_blocks_build_and_run_verbatim() {
 #[test]
 fn test_documentation_runner_rejects_compile_and_runtime_mutations() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let guide =
-        fs::read_to_string(root.join("doc/user_guide.md")).expect("read English guide for disposable mutations");
+    let guide = fs::read_to_string(root.join("doc/user_guide.md"))
+        .expect("read English guide for disposable mutations");
     let duration = document_snippets(&guide, "doc/user_guide.md")
         .into_iter()
         .find(|(index, _)| *index == 4)
@@ -348,7 +385,10 @@ fn test_documentation_runner_rejects_compile_and_runtime_mutations() {
         "Result<(), Box<dyn std::error::Error>>",
         "Result<(), qubit_budget::InsufficientBudgetError<&'static str, u32>>",
     );
-    assert_ne!(compile_mutation, duration, "compile mutation must change the program");
+    assert_ne!(
+        compile_mutation, duration,
+        "compile mutation must change the program"
+    );
     let compile_result = std::panic::catch_unwind(|| {
         run_group(
             &root,
@@ -361,10 +401,19 @@ fn test_documentation_runner_rejects_compile_and_runtime_mutations() {
             }],
         );
     });
-    assert!(compile_result.is_err(), "runner must reject a bad concrete error type");
+    assert!(
+        compile_result.is_err(),
+        "runner must reject a bad concrete error type"
+    );
 
-    let runtime_mutation = duration.replace("assert_eq!(attempts.used(), 1);", "assert_eq!(attempts.used(), 99);");
-    assert_ne!(runtime_mutation, duration, "runtime mutation must change the assertion");
+    let runtime_mutation = duration.replace(
+        "assert_eq!(attempts.used(), 1);",
+        "assert_eq!(attempts.used(), 99);",
+    );
+    assert_ne!(
+        runtime_mutation, duration,
+        "runtime mutation must change the assertion"
+    );
     let runtime_result = std::panic::catch_unwind(|| {
         run_group(
             &root,
@@ -377,5 +426,8 @@ fn test_documentation_runner_rejects_compile_and_runtime_mutations() {
             }],
         );
     });
-    assert!(runtime_result.is_err(), "runner must reject a failing assertion");
+    assert!(
+        runtime_result.is_err(),
+        "runner must reject a failing assertion"
+    );
 }
