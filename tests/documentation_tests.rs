@@ -238,6 +238,14 @@ fn regexless_links(document: &str) -> Vec<(usize, String)> {
 #[cfg(not(miri))]
 fn run_group(root: &Path, features: &[String], snippets: &[Snippet]) {
     let fixture = tempfile::tempdir().expect("create temporary documentation fixture");
+    let fixture_name = fixture
+        .path()
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("fixture")
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect::<String>();
     let bins = fixture.path().join("src/bin");
     fs::create_dir_all(&bins).expect("create snippet source directory");
     let feature_text = features
@@ -270,12 +278,15 @@ fn run_group(root: &Path, features: &[String], snippets: &[Snippet]) {
             snippet.document,
             snippet.index
         );
-        let binary = format!("snippet_{serial}");
+        let binary = format!("snippet_{fixture_name}_{serial}");
         fs::write(bins.join(format!("{binary}.rs")), &snippet.source).expect("write original documentation snippet");
         binaries.push(binary);
     }
 
-    let target = fixture.path().join("target");
+    // All feature-matrix test processes share this Cargo target directory.
+    // Cargo serializes builds that use one target directory, while unique bin
+    // names keep one fixture from replacing another fixture's executable.
+    let target = root.join("target/documentation-fixtures");
     let output = std::process::Command::new("cargo")
         .args(["build", "--offline", "--bins"])
         .current_dir(fixture.path())
