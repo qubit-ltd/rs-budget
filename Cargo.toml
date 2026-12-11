@@ -1,6 +1,6 @@
 [package]
 name = "qubit-budget"
-version = "0.10.5"
+version = "0.10.6"
 edition = "2024"
 rust-version = "1.94"
 autotests = false
@@ -38,9 +38,10 @@ time = ["dep:qubit-clock"]
 
 [dependencies]
 bigdecimal = { version = "^0.4", optional = true }
-qubit-clock = { version = "^0.13", optional = true }
 num-bigint = { version = "^0.4", optional = true }
 thiserror = "^2.0"
+
+qubit-clock = { version = "^0.13", optional = true }
 
 [dev-dependencies]
 proptest = "^1.11"
