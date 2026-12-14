@@ -44,8 +44,15 @@ thiserror = "^2.0"
 qubit-clock = { version = "^0.13", optional = true }
 
 [dev-dependencies]
+qubit-atomic = { version = "0.19", path = "../rs-atomic" }
 proptest = "^1.11"
 tempfile = "^3.27"
+
+[workspace]
+exclude = ["fuzz"]
+
+[workspace.metadata.rs-infra.path-dependencies]
+"../rs-atomic" = { git = "https://github.com/qubit-ltd/rs-atomic.git", branch = "main" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }
