@@ -30,7 +30,7 @@ qubit-budget = { version = "0.10", features = ["json"] }
 Available features: `json`, `big-integer`, `big-decimal` (which enables
 `big-integer`), and `time`. The minimum supported Rust version is 1.94.
 
-To run the tests from a source checkout, use Rust 1.100.1 and place an rs-atomic 0.19 checkout at ../rs-atomic relative to the rs-budget checkout. The library minimum supported Rust version remains 1.94.
+To run the tests from a source checkout, use Rust 1.100.1 and place an rs-atomic 0.19 checkout at `../rs-atomic` relative to the rs-budget checkout. The library minimum supported Rust version remains 1.94.
 
 ## Quick Start
 
