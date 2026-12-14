@@ -570,6 +570,35 @@ fn verify_reachable_identities(
     let fixture_ids = reachable_package_ids(&fixture)?;
     let parent_lock_checksums = lock_checksums(parent_lock);
     let fixture_lock_checksums = lock_checksums(fixture_lock);
+    let fixture_root_id = fixture
+        .get("resolve")
+        .and_then(|resolve| resolve.get("root"))
+        .and_then(Json::as_str)
+        .ok_or_else(|| {
+            RunFailure::Prepare("fixture metadata has no resolve.root package ID".to_owned())
+        })?;
+    let fixture_root = fixture_packages.get(fixture_root_id).ok_or_else(|| {
+        RunFailure::Prepare(format!(
+            "fixture resolve.root package is missing from metadata: {fixture_root_id}"
+        ))
+    })?;
+    let fixture_root_lock_identity = fixture_lock_checksums.get(&(
+        fixture_root.name.clone(),
+        fixture_root.version.clone(),
+        None,
+    ));
+    if fixture_root.name != "budget-doc-fixture"
+        || fixture_root.version != "0.0.0"
+        || fixture_root.source.is_some()
+        || fixture_root.checksum.is_some()
+        || fixture_root_lock_identity.is_none()
+        || fixture_root_lock_identity.is_some_and(Option::is_some)
+    {
+        return Err(RunFailure::Prepare(format!(
+            "fixture root local identity mismatch: expected budget-doc-fixture 0.0.0 source=None checksum=None; actual {} {} source={:?} checksum={:?}",
+            fixture_root.name, fixture_root.version, fixture_root.source, fixture_root.checksum
+        )));
+    }
     let parent_identities = parent_packages
         .values()
         .map(|metadata_identity| {
@@ -596,7 +625,7 @@ fn verify_reachable_identities(
                 "reachable fixture package is missing from metadata: {id}"
             ))
         })?;
-        if actual.name == "budget-doc-fixture" {
+        if id == fixture_root_id {
             continue;
         }
         let expected = parent_packages
@@ -1109,6 +1138,49 @@ fn test_documentation_local_links_resolve() {
     for document in DOCUMENTS {
         check_relative_links(&root, document);
     }
+}
+
+#[cfg(not(miri))]
+#[test]
+fn test_reachable_same_name_non_root_still_requires_parent_lock_identity() {
+    let parent_metadata = r#"{
+        "packages":[{"id":"registry+https://github.com/rust-lang/crates.io-index#budget-doc-fixture@1.0.0","name":"budget-doc-fixture","version":"1.0.0","source":"registry+https://github.com/rust-lang/crates.io-index","checksum":null}],
+        "resolve":{"root":null,"nodes":[]}
+    }"#;
+    let fixture_metadata = r#"{
+        "packages":[
+            {"id":"path+file:///tmp/fixture#budget-doc-fixture@0.0.0","name":"budget-doc-fixture","version":"0.0.0","source":null,"checksum":null},
+            {"id":"registry+https://github.com/rust-lang/crates.io-index#budget-doc-fixture@1.0.0","name":"budget-doc-fixture","version":"1.0.0","source":"registry+https://github.com/rust-lang/crates.io-index","checksum":null}
+        ],
+        "resolve":{"root":"path+file:///tmp/fixture#budget-doc-fixture@0.0.0","nodes":[{"id":"path+file:///tmp/fixture#budget-doc-fixture@0.0.0"},{"id":"registry+https://github.com/rust-lang/crates.io-index#budget-doc-fixture@1.0.0"}]}
+    }"#;
+    let parent_lock = r#"[[package]]
+name = "budget-doc-fixture"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "parent-checksum"
+"#;
+    let fixture_lock = r#"[[package]]
+name = "budget-doc-fixture"
+version = "0.0.0"
+
+[[package]]
+name = "budget-doc-fixture"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fixture-checksum"
+"#;
+
+    let failure =
+        verify_reachable_identities(parent_metadata, fixture_metadata, parent_lock, fixture_lock)
+            .expect_err("same-name non-root package must not inherit the fixture root exemption");
+    let description = failure.description();
+    assert!(
+        description.contains("dependency identity mismatch"),
+        "{description}"
+    );
+    assert!(description.contains("parent-checksum"), "{description}");
+    assert!(description.contains("fixture-checksum"), "{description}");
 }
 
 #[cfg(not(miri))]
