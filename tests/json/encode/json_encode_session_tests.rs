@@ -93,9 +93,7 @@ fn test_encode_attempt_output_failures_preserve_staged_usage() {
     );
     {
         let mut first = session.begin_value();
-        first
-            .try_consume_output_bytes(3)
-            .expect("initial output charge fits");
+        first.try_consume_output_bytes(3).expect("initial output charge fits");
         first
             .try_admit(JsonMeasurement::String { depth: 1, bytes: 2 })
             .expect("initial payload fits");
@@ -132,9 +130,7 @@ fn test_encode_attempt_output_failures_preserve_staged_usage() {
         .try_consume_output_bytes(256)
         .expect_err("output quantity cannot be represented by u8");
     assert_eq!(quantity_error.resource(), &JsonResource::OutputBytes);
-    let conversion = quantity_error
-        .quantity_error()
-        .expect("quantity conversion failure");
+    let conversion = quantity_error.quantity_error().expect("quantity conversion failure");
     assert_eq!(conversion.target(), "u8");
     assert_eq!(conversion.measurement(), QuantityMeasurement::Usize(256));
     assert_eq!(
@@ -150,10 +146,7 @@ fn test_encode_attempt_output_failures_preserve_staged_usage() {
     attempt
         .try_admit(JsonMeasurement::String { depth: 1, bytes: 3 })
         .expect("value admission succeeds after output failures");
-    assert_eq!(
-        (attempt.used_nodes(), attempt.used_payload_bytes()),
-        (Some(2), Some(5)),
-    );
+    assert_eq!((attempt.used_nodes(), attempt.used_payload_bytes()), (Some(2), Some(5)),);
     attempt.commit().expect("staged value usage commits");
 
     assert_eq!(session.output_budget().expect("output budget").used(), 3);

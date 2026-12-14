@@ -108,7 +108,8 @@ fn test_check_container_count_rejects_next_item_without_mutation() {
     assert_eq!(budget.used_nodes(), Some(0));
 }
 
-/// Verifies a zero item limit rejects and poisons on the first manually counted child.
+/// Verifies a zero item limit rejects and poisons on the first manually counted
+/// child.
 #[test]
 fn test_check_container_count_zero_limit_rejects_first_child_and_dirties_transaction() {
     let mut budget = JsonValueLimits::<JsonResource, usize>::builder()
@@ -122,14 +123,13 @@ fn test_check_container_count_zero_limit_rejects_first_child_and_dirties_transac
         .expect_err("the first child exceeds a zero item limit");
     assert_eq!(error.resource(), &JsonResource::SequenceItems);
     assert_eq!(transaction.used_nodes(), Some(0));
-    let commit_error = transaction
-        .commit()
-        .expect_err("failed count check poisons commit");
+    let commit_error = transaction.commit().expect_err("failed count check poisons commit");
     assert_eq!(commit_error.resource(), error.resource());
     assert_eq!(budget.used_nodes(), Some(0));
 }
 
-/// Verifies a measured sequence also rejects its first child at a zero item limit.
+/// Verifies a measured sequence also rejects its first child at a zero item
+/// limit.
 #[test]
 fn test_admit_sequence_zero_limit_rejects_first_child() {
     let mut budget = JsonValueLimits::<JsonResource, usize>::builder()

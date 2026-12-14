@@ -248,7 +248,10 @@ impl RunFailure {
     fn description(&self) -> String {
         match self {
             Self::Prepare(diagnostic) => format!("prepare stage failed: {diagnostic}"),
-            Self::Compile { diagnostic, compiler_ran } => {
+            Self::Compile {
+                diagnostic,
+                compiler_ran,
+            } => {
                 format!("compile stage failed (compiler ran: {compiler_ran}): {diagnostic}")
             }
             Self::Execute(diagnostic) => format!("execute stage failed: {diagnostic}"),
@@ -265,8 +268,14 @@ enum Expectation {
 }
 
 #[cfg(not(miri))]
-fn run_group(root: &Path, features: &[String], snippets: &[Snippet], expectation: Expectation) -> Result<(), RunFailure> {
-    let fixture = tempfile::tempdir().map_err(|error| RunFailure::Prepare(format!("create temporary documentation fixture: {error}")))?;
+fn run_group(
+    root: &Path,
+    features: &[String],
+    snippets: &[Snippet],
+    expectation: Expectation,
+) -> Result<(), RunFailure> {
+    let fixture = tempfile::tempdir()
+        .map_err(|error| RunFailure::Prepare(format!("create temporary documentation fixture: {error}")))?;
     let fixture_name = fixture
         .path()
         .file_name()
@@ -276,7 +285,8 @@ fn run_group(root: &Path, features: &[String], snippets: &[Snippet], expectation
         .filter(char::is_ascii_alphanumeric)
         .collect::<String>();
     let bins = fixture.path().join("src/bin");
-    fs::create_dir_all(&bins).map_err(|error| RunFailure::Prepare(format!("create snippet source directory: {error}")))?;
+    fs::create_dir_all(&bins)
+        .map_err(|error| RunFailure::Prepare(format!("create snippet source directory: {error}")))?;
     let feature_text = features
         .iter()
         .map(|feature| format!("{feature:?}"))
@@ -287,21 +297,29 @@ fn run_group(root: &Path, features: &[String], snippets: &[Snippet], expectation
         root, feature_text,
     );
     fs::write(fixture.path().join("Cargo.toml"), manifest).map_err(|error| RunFailure::Prepare(error.to_string()))?;
-    fs::copy(root.join("rust-toolchain.toml"), fixture.path().join("rust-toolchain.toml"))
-        .map_err(|error| RunFailure::Prepare(error.to_string()))?;
-    // Keep Cargo's per-project configuration identical while placing the fixture
-    // outside the repository tree.
+    fs::copy(
+        root.join("rust-toolchain.toml"),
+        fixture.path().join("rust-toolchain.toml"),
+    )
+    .map_err(|error| RunFailure::Prepare(error.to_string()))?;
+    // Keep Cargo's per-project configuration identical while placing the
+    // fixture outside the repository tree.
     if let Ok(config) = fs::read(root.join(".cargo/config.toml")) {
         fs::create_dir_all(fixture.path().join(".cargo")).map_err(|error| RunFailure::Prepare(error.to_string()))?;
-        fs::write(fixture.path().join(".cargo/config.toml"), config).map_err(|error| RunFailure::Prepare(error.to_string()))?;
+        fs::write(fixture.path().join(".cargo/config.toml"), config)
+            .map_err(|error| RunFailure::Prepare(error.to_string()))?;
     }
 
     // Start from the tested package's lock snapshot and add only the isolated
     // fixture root. The dependency records remain those selected by that lock.
-    let parent_lock = fs::read_to_string(root.join("Cargo.lock")).map_err(|error| RunFailure::Prepare(error.to_string()))?;
+    let parent_lock =
+        fs::read_to_string(root.join("Cargo.lock")).map_err(|error| RunFailure::Prepare(error.to_string()))?;
     let parent_lock = lock_as_dependency(&parent_lock, "qubit-budget", &["proptest", "qubit-atomic", "tempfile"]);
-    let fixture_lock = format!("{parent_lock}\n[[package]]\nname = \"budget-doc-fixture\"\nversion = \"0.0.0\"\ndependencies = [\n \"qubit-budget\",\n]\n");
-    fs::write(fixture.path().join("Cargo.lock"), fixture_lock).map_err(|error| RunFailure::Prepare(error.to_string()))?;
+    let fixture_lock = format!(
+        "{parent_lock}\n[[package]]\nname = \"budget-doc-fixture\"\nversion = \"0.0.0\"\ndependencies = [\n \"qubit-budget\",\n]\n"
+    );
+    fs::write(fixture.path().join("Cargo.lock"), fixture_lock)
+        .map_err(|error| RunFailure::Prepare(error.to_string()))?;
 
     let mut binaries = Vec::new();
     for (serial, snippet) in snippets.iter().enumerate() {
@@ -318,30 +336,57 @@ fn run_group(root: &Path, features: &[String], snippets: &[Snippet], expectation
             snippet.index
         );
         let binary = format!("snippet_{fixture_name}_{serial}");
-        fs::write(bins.join(format!("{binary}.rs")), &snippet.source).map_err(|error| RunFailure::Prepare(error.to_string()))?;
+        fs::write(bins.join(format!("{binary}.rs")), &snippet.source)
+            .map_err(|error| RunFailure::Prepare(error.to_string()))?;
         binaries.push(binary);
     }
 
     // Compare the fixture's reachable package identities and enabled features
     // with the parent package's all-features snapshot before compiling it.
     let snapshot = std::process::Command::new("cargo")
-        .args(["tree", "--locked", "--offline", "--all-features", "--prefix", "none", "-e", "normal,build", "--format", "{p}|{f}"])
+        .args([
+            "tree",
+            "--locked",
+            "--offline",
+            "--all-features",
+            "--prefix",
+            "none",
+            "-e",
+            "normal,build",
+            "--format",
+            "{p}|{f}",
+        ])
         .current_dir(root)
         .output()
         .map_err(|error| RunFailure::Prepare(format!("could not inspect parent dependency snapshot: {error}")))?;
     if !snapshot.status.success() {
-        return Err(RunFailure::Prepare(format!("parent dependency snapshot failed: {}", String::from_utf8_lossy(&snapshot.stderr))));
+        return Err(RunFailure::Prepare(format!(
+            "parent dependency snapshot failed: {}",
+            String::from_utf8_lossy(&snapshot.stderr)
+        )));
     }
     // Let Cargo prune unreachable packages from this derived copy of the
     // parent lock. The resulting graph is checked against the parent snapshot,
     // and all subsequent fixture builds use --locked.
     let fixture_tree = std::process::Command::new("cargo")
-        .args(["tree", "--offline", "--prefix", "none", "-e", "normal,build", "--format", "{p}|{f}"])
+        .args([
+            "tree",
+            "--offline",
+            "--prefix",
+            "none",
+            "-e",
+            "normal,build",
+            "--format",
+            "{p}|{f}",
+        ])
         .current_dir(fixture.path())
         .output()
         .map_err(|error| RunFailure::Prepare(format!("could not inspect fixture dependency graph: {error}")))?;
     if !fixture_tree.status.success() {
-        return Err(RunFailure::Prepare(format!("fixture dependency graph failed: {}", String::from_utf8_lossy(&fixture_tree.stderr))));
+        return Err(RunFailure::Prepare(format!(
+            "fixture dependency graph failed: {}",
+            String::from_utf8_lossy(&fixture_tree.stderr)
+        )));
     }
     let snapshot = dependency_features(&String::from_utf8_lossy(&snapshot.stdout));
     let fixture_dependencies = dependency_features(&String::from_utf8_lossy(&fixture_tree.stdout));
@@ -349,12 +394,16 @@ fn run_group(root: &Path, features: &[String], snippets: &[Snippet], expectation
         if package.starts_with("budget-doc-fixture v") {
             continue;
         }
-        let allowed = snapshot.get(&package).ok_or_else(|| RunFailure::Prepare(format!("fixture dependency is absent from parent snapshot: {package}")))?;
+        let allowed = snapshot.get(&package).ok_or_else(|| {
+            RunFailure::Prepare(format!("fixture dependency is absent from parent snapshot: {package}"))
+        })?;
         if !features.is_subset(allowed) {
-            return Err(RunFailure::Prepare(format!("fixture enables features outside parent snapshot for {package}: {:?} not in {:?}", features, allowed)));
+            return Err(RunFailure::Prepare(format!(
+                "fixture enables features outside parent snapshot for {package}: {:?} not in {:?}",
+                features, allowed
+            )));
         }
     }
-
 
     // All feature-matrix test processes share this Cargo target directory.
     // Cargo serializes builds that use one target directory, while unique bin
@@ -363,7 +412,9 @@ fn run_group(root: &Path, features: &[String], snippets: &[Snippet], expectation
     let inherited_target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from);
     let target = match inherited_target {
         Some(path) if path.is_absolute() => path,
-        Some(path) => std::env::current_dir().map_err(|error| RunFailure::Prepare(error.to_string()))?.join(path),
+        Some(path) => std::env::current_dir()
+            .map_err(|error| RunFailure::Prepare(error.to_string()))?
+            .join(path),
         None => fallback_target.path().to_path_buf(),
     };
     let output = std::process::Command::new("cargo")
@@ -385,37 +436,67 @@ fn run_group(root: &Path, features: &[String], snippets: &[Snippet], expectation
                 intended_diagnostic |= line.contains(&format!("\"code\":{{\"code\":\"{code}\"")) && line.contains(text);
             }
         }
-        if line.contains("\"reason\":\"compiler-artifact\"") {
-            if let Some(name) = json_string_field(line, "name") {
-                if let Some(executable) = json_string_field(line, "executable") {
-                    artifacts.insert(name, PathBuf::from(executable));
-                }
-            }
+        if line.contains("\"reason\":\"compiler-artifact\"")
+            && let Some(name) = json_string_field(line, "name")
+            && let Some(executable) = json_string_field(line, "executable")
+        {
+            artifacts.insert(name, PathBuf::from(executable));
         }
     }
     if !output.status.success() {
         if let Expectation::CompileError { .. } = expectation {
-            return if compiler_ran && intended_diagnostic { Ok(()) } else {
-                Err(RunFailure::Compile { diagnostic: format!("{}\n{}", diagnostics, String::from_utf8_lossy(&output.stderr)), compiler_ran })
+            return if compiler_ran && intended_diagnostic {
+                Ok(())
+            } else {
+                Err(RunFailure::Compile {
+                    diagnostic: format!("{}\n{}", diagnostics, String::from_utf8_lossy(&output.stderr)),
+                    compiler_ran,
+                })
             };
         }
-        return Err(RunFailure::Compile { diagnostic: format!("{}\n{}", diagnostics, String::from_utf8_lossy(&output.stderr)), compiler_ran });
+        return Err(RunFailure::Compile {
+            diagnostic: format!("{}\n{}", diagnostics, String::from_utf8_lossy(&output.stderr)),
+            compiler_ran,
+        });
     }
     if matches!(expectation, Expectation::CompileError { .. }) {
-        return Err(RunFailure::Compile { diagnostic: "expected compiler type error but compilation succeeded".to_owned(), compiler_ran });
+        return Err(RunFailure::Compile {
+            diagnostic: "expected compiler type error but compilation succeeded".to_owned(),
+            compiler_ran,
+        });
     }
 
     for (binary, snippet) in binaries.iter().zip(snippets) {
         let executable = artifacts.get(binary).ok_or_else(|| RunFailure::Compile {
-            diagnostic: format!("Cargo emitted no executable artifact for unique bin {binary}"), compiler_ran,
+            diagnostic: format!("Cargo emitted no executable artifact for unique bin {binary}"),
+            compiler_ran,
         })?;
-        let result = std::process::Command::new(executable)
-            .output()
-            .map_err(|error| RunFailure::Execute(format!("{}#{}: failed to launch executable: {error}", snippet.document, snippet.index)))?;
+        let result = std::process::Command::new(executable).output().map_err(|error| {
+            RunFailure::Execute(format!(
+                "{}#{}: failed to launch executable: {error}",
+                snippet.document, snippet.index
+            ))
+        })?;
         match expectation {
-            Expectation::Run if !result.status.success() => return Err(RunFailure::Execute(format!("{}#{} exited {:?}: {}", snippet.document, snippet.index, result.status.code(), String::from_utf8_lossy(&result.stderr)))),
-            Expectation::RuntimeFailure { marker } if result.status.success() || !String::from_utf8_lossy(&result.stderr).contains(marker) => {
-                return Err(RunFailure::Execute(format!("{}#{} did not fail with marker {marker:?}: exit {:?}, stderr {}", snippet.document, snippet.index, result.status.code(), String::from_utf8_lossy(&result.stderr))));
+            Expectation::Run if !result.status.success() => {
+                return Err(RunFailure::Execute(format!(
+                    "{}#{} exited {:?}: {}",
+                    snippet.document,
+                    snippet.index,
+                    result.status.code(),
+                    String::from_utf8_lossy(&result.stderr)
+                )));
+            }
+            Expectation::RuntimeFailure { marker }
+                if result.status.success() || !String::from_utf8_lossy(&result.stderr).contains(marker) =>
+            {
+                return Err(RunFailure::Execute(format!(
+                    "{}#{} did not fail with marker {marker:?}: exit {:?}, stderr {}",
+                    snippet.document,
+                    snippet.index,
+                    result.status.code(),
+                    String::from_utf8_lossy(&result.stderr)
+                )));
             }
             Expectation::RuntimeFailure { .. } => return Ok(()),
             _ => (),
@@ -449,13 +530,18 @@ fn json_string_field(line: &str, field: &str) -> Option<String> {
 fn dependency_features(tree: &str) -> BTreeMap<String, BTreeSet<String>> {
     let mut dependencies = BTreeMap::new();
     for line in tree.lines() {
-        let Some((package, features)) = line.split_once('|') else { continue };
+        let Some((package, features)) = line.split_once('|') else {
+            continue;
+        };
         let features = features
             .split(',')
             .filter(|feature| !feature.is_empty())
             .map(str::to_owned)
             .collect::<BTreeSet<_>>();
-        dependencies.entry(package.to_owned()).or_insert_with(BTreeSet::new).extend(features);
+        dependencies
+            .entry(package.to_owned())
+            .or_insert_with(BTreeSet::new)
+            .extend(features);
     }
     dependencies
 }
@@ -539,11 +625,24 @@ fn test_documentation_runner_rejects_compile_and_runtime_mutations() {
             features: Vec::new(),
             source: compile_mutation,
         }],
-            Expectation::CompileError { code: "E0277", text: "couldn't convert the error" },
+        Expectation::CompileError {
+            code: "E0277",
+            text: "couldn't convert the error",
+        },
     );
-    assert!(compile_result.is_ok(), "runner must identify the intended type diagnostic: {}", compile_result.err().map(|failure| failure.description()).unwrap_or_default());
+    assert!(
+        compile_result.is_ok(),
+        "runner must identify the intended type diagnostic: {}",
+        compile_result
+            .err()
+            .map(|failure| failure.description())
+            .unwrap_or_default()
+    );
 
-    let runtime_mutation = duration.replace("assert_eq!(attempts.used(), 1);", "assert_eq!(attempts.used(), 99, \"DOC_RUNTIME_NEGATIVE_MARKER\");");
+    let runtime_mutation = duration.replace(
+        "assert_eq!(attempts.used(), 1);",
+        "assert_eq!(attempts.used(), 99, \"DOC_RUNTIME_NEGATIVE_MARKER\");",
+    );
     assert_ne!(runtime_mutation, duration, "runtime mutation must change the assertion");
     let runtime_result = run_group(
         &root,
@@ -554,7 +653,16 @@ fn test_documentation_runner_rejects_compile_and_runtime_mutations() {
             features: Vec::new(),
             source: runtime_mutation,
         }],
-        Expectation::RuntimeFailure { marker: "DOC_RUNTIME_NEGATIVE_MARKER" },
+        Expectation::RuntimeFailure {
+            marker: "DOC_RUNTIME_NEGATIVE_MARKER",
+        },
     );
-    assert!(runtime_result.is_ok(), "runner must observe the intended runtime assertion failure: {}", runtime_result.err().map(|failure| failure.description()).unwrap_or_default());
+    assert!(
+        runtime_result.is_ok(),
+        "runner must observe the intended runtime assertion failure: {}",
+        runtime_result
+            .err()
+            .map(|failure| failure.description())
+            .unwrap_or_default()
+    );
 }

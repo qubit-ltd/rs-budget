@@ -323,7 +323,10 @@ fn test_check_point_uses_cumulative_payload_configuration_for_conversion() {
         .payload_bytes_limit(ResourceLimit::new(JsonResource::PayloadBytes, 1))
         .build();
     limits
-        .check_point(JsonMeasurement::String { depth: 0, bytes: usize::from(u8::MAX) })
+        .check_point(JsonMeasurement::String {
+            depth: 0,
+            bytes: usize::from(u8::MAX),
+        })
         .expect("255 is representable even when only cumulative payload is configured");
 }
 

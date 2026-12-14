@@ -7,11 +7,11 @@
 // =============================================================================
 //! Tests for shared pools with automatically released permits.
 
-use std::panic::catch_unwind;
 use std::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
+use std::sync::Arc;
 use std::sync::mpsc;
 use std::sync::mpsc::RecvTimeoutError;
-use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
@@ -47,9 +47,7 @@ fn test_clones_share_capacity_and_failure_is_atomic() {
     let pool = ManagedResourcePool::new(TestResource::OpenFiles, 2_u64);
     let clone = pool.clone();
     let _permit = pool.try_acquire(2).expect("capacity should fit");
-    let error = clone
-        .try_acquire(1)
-        .expect_err("shared capacity should be exhausted");
+    let error = clone.try_acquire(1).expect_err("shared capacity should be exhausted");
     assert!(matches!(
         error,
         InsufficientBudgetError {
@@ -122,11 +120,7 @@ struct WorkerRunResult {
     recovered: bool,
 }
 
-fn run_contending_workers(
-    capacity: usize,
-    worker_count: usize,
-    failure: FailureInjection,
-) -> WorkerRunResult {
+fn run_contending_workers(capacity: usize, worker_count: usize, failure: FailureInjection) -> WorkerRunResult {
     let pool = ManagedResourcePool::new(TestResource::OpenFiles, capacity);
     let held = Arc::new(AtomicUsize::new(0));
     let maximum_held = Arc::new(AtomicUsize::new(0));
@@ -140,8 +134,7 @@ fn run_contending_workers(
         let report_tx = report_tx.clone();
         let (release_tx, release_rx) = mpsc::channel::<()>();
         release_txs.push(release_tx);
-        let should_panic =
-            matches!(failure, FailureInjection::PanicBeforeFirstReport) && index == 0;
+        let should_panic = matches!(failure, FailureInjection::PanicBeforeFirstReport) && index == 0;
         workers.push(thread::spawn(move || {
             let outcome = catch_unwind(AssertUnwindSafe(|| {
                 if should_panic {
@@ -180,14 +173,11 @@ fn run_contending_workers(
                 Ok(WorkerMessage::Acquired(_, true)) => acquired += 1,
                 Ok(WorkerMessage::Acquired(_, false)) => failed_acquisitions += 1,
                 Ok(WorkerMessage::Panicked(index)) => {
-                    first_failure =
-                        Some(format!("worker {index} panicked before acquisition report"));
+                    first_failure = Some(format!("worker {index} panicked before acquisition report"));
                     break;
                 }
                 Ok(WorkerMessage::Finished(index)) => {
-                    first_failure = Some(format!(
-                        "worker {index} finished without acquisition report"
-                    ));
+                    first_failure = Some(format!("worker {index} finished without acquisition report"));
                     break;
                 }
                 Err(RecvTimeoutError::Timeout) => {
@@ -195,8 +185,7 @@ fn run_contending_workers(
                     break;
                 }
                 Err(RecvTimeoutError::Disconnected) => {
-                    first_failure =
-                        Some("all workers disconnected before acquisition reports".to_owned());
+                    first_failure = Some("all workers disconnected before acquisition reports".to_owned());
                     break;
                 }
             }
@@ -214,12 +203,14 @@ fn run_contending_workers(
         {
             first_failure = Some(format!(
                 "held-capacity snapshot mismatch: acquired={acquired}, failed={failed_acquisitions}, held={held_now}, available={}, in_use={}",
-                pool.available(), pool.in_use()
+                pool.available(),
+                pool.in_use()
             ));
         }
     }
 
-    // Always release live workers before waiting for their completion or joining.
+    // Always release live workers before waiting for their completion or
+    // joining.
     drop(release_txs);
     let mut completed = 0;
     while completed < worker_count {
@@ -230,8 +221,7 @@ fn run_contending_workers(
             Ok(WorkerMessage::Finished(_)) => completed += 1,
             Ok(WorkerMessage::Acquired(_, _)) => {}
             Err(RecvTimeoutError::Timeout) => {
-                first_failure
-                    .get_or_insert_with(|| "timed out waiting for worker cleanup".to_owned());
+                first_failure.get_or_insert_with(|| "timed out waiting for worker cleanup".to_owned());
                 break;
             }
             Err(RecvTimeoutError::Disconnected) => break,
@@ -255,28 +245,21 @@ fn run_contending_workers(
             Ok(_) => match join_rx.recv_timeout(WORKER_TIMEOUT) {
                 Ok(indices) if indices.is_empty() => threads_recovered = true,
                 Ok(indices) => {
-                    first_failure.get_or_insert_with(|| {
-                        format!("worker panic escaped boundary: {indices:?}")
-                    });
+                    first_failure.get_or_insert_with(|| format!("worker panic escaped boundary: {indices:?}"));
                 }
                 Err(RecvTimeoutError::Timeout) => {
-                    first_failure
-                        .get_or_insert_with(|| "timed out recovering worker threads".to_owned());
+                    first_failure.get_or_insert_with(|| "timed out recovering worker threads".to_owned());
                 }
                 Err(RecvTimeoutError::Disconnected) => {
                     first_failure.get_or_insert_with(|| "worker joiner disconnected".to_owned());
                 }
             },
             Err(error) => {
-                first_failure
-                    .get_or_insert_with(|| format!("could not start bounded joiner: {error}"));
+                first_failure.get_or_insert_with(|| format!("could not start bounded joiner: {error}"));
             }
         }
     }
-    let recovered = threads_recovered
-        && held.load_seq_cst() == 0
-        && pool.available() == capacity
-        && pool.in_use() == 0;
+    let recovered = threads_recovered && held.load_seq_cst() == 0 && pool.available() == capacity && pool.in_use() == 0;
     if first_failure.is_none() && !recovered {
         first_failure = Some("pool capacity was not restored after release".to_owned());
     }
@@ -299,10 +282,7 @@ fn test_worker_panic_before_report_releases_and_recovers_other_workers() {
 #[test]
 fn test_controller_early_exit_releases_and_recovers_workers() {
     let result = run_contending_workers(1, 3, FailureInjection::ControllerEarlyExit);
-    assert_eq!(
-        result.failure.as_deref(),
-        Some("injected controller early exit")
-    );
+    assert_eq!(result.failure.as_deref(), Some("injected controller early exit"));
     assert!(result.recovered);
 }
 
