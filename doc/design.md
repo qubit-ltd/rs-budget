@@ -92,7 +92,7 @@ transaction must provide that boundary themselves.
 
 ## Errors and deterministic priority
 
-Errors preserve resource identity and exact measurements. Point checks use
+Errors preserve resource identity and their available observations. Point checks use
 `LimitExceededError`; cumulative capacity uses
 `InsufficientBudgetError`; native conversion plus either category is wrapped
 by `MeasuredBudgetError`. Pool release, grouped charges, string rendering and
@@ -101,11 +101,20 @@ clock deadlines retain their own structured context.
 `Observation::Exact` means the observed value is known exactly;
 `Observation::AtLeast` means only a lower bound is known. Likewise,
 `QuantityMeasurement::AtLeastU64` preserves a proven lower bound when converting
-a native measurement. For example, `1 << 256` has a proven lower bound of 65
-bits, while the actual value has 78 bits. A lower bound too large for the
-target quantity produces a conversion error; inspect `target()` on
-`QuantityConversionError` to identify that quantity type. Do not treat a lower
-bound as an exact observation.
+a native measurement. For example, `1 << 256` has a binary magnitude bit length
+of 257 and 78 decimal significant digits; 65 is a lower bound on its decimal
+digit count. If a lower bound itself exceeds the target quantity, conversion
+returns a quantity error: for example, a lower bound of 4097 cannot fit in
+`u8`. `BudgetError::exact_observed()` returns `Some(value)` only for an exact
+point observation and `None` for lower-bound or cumulative-budget failures;
+`observed_lower_bound()` returns `Some(value)` for a point observation and
+`None` for a cumulative-budget failure. `LimitExceededError::exact_observed()`
+returns `Some(value)` only for an exact point observation, while its
+`observed_lower_bound()` returns the exact value or the proven lower bound. On
+`MeasuredBudgetError`, `quantity_error()` returns
+`Some(&QuantityConversionError)` for a quantity conversion failure and
+`None` for a budget failure; that error's `target()` returns the selected
+resource quantity type name. A lower bound is not an exact observation.
 
 When several checks could fail, their order is part of the contract:
 

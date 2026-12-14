@@ -78,15 +78,22 @@ output prefix。需要更宽业务事务的适配层必须自行提供对应边�
 
 ## 错误模型与确定性优先级
 
-错误会保留资源标识和精确测量值。单点检查使用 `LimitExceededError`，累计容量使用
+错误会保留资源标识和可用的观测信息。单点检查使用 `LimitExceededError`，累计容量使用
 `InsufficientBudgetError`，原生数量转换以及上述两类错误统一由
 `MeasuredBudgetError` 承载。资源池归还、预算组、字符串生成和时钟截止时间各自保留
 对应的结构化上下文。
 
 `Observation::Exact` 表示观测值精确已知；`Observation::AtLeast` 表示只知道一个下界。
 `QuantityMeasurement::AtLeastU64` 在转换原生测量值时也会保留已证明的下界。例如，
-`1 << 256` 的已证明下界是 65 位，而实际值是 78 位。若下界本身超出目标数量类型，
-转换会返回错误；检查 `QuantityConversionError` 的 `target()` 以确定该类型。不要把下界当作精确观测。
+`1 << 256` 的二进制幅值位数是 257，十进制显著位数是 78；65 是其十进制位数的下界。
+若下界本身超出目标数量类型，转换会返回数量错误；例如下界 4097 无法由 `u8` 表示。
+`BudgetError::exact_observed()` 仅在单点观测精确时返回 `Some(value)`；观测为下界或
+累计预算失败时返回 `None`。`observed_lower_bound()` 在单点失败时返回 `Some(value)`，
+累计预算失败时返回 `None`。`LimitExceededError::exact_observed()` 仅在单点观测精确时返回
+`Some(value)`，而其 `observed_lower_bound()` 返回精确值或已证明的下界。
+`MeasuredBudgetError::quantity_error()`
+在数量转换失败时返回 `Some(&QuantityConversionError)`，预算失败时返回 `None`；该转换错误的
+`target()` 返回所选资源数量类型名称。不要把下界当作精确观测。
 
 多个检查可能同时失败时，检查顺序属于稳定契约：
 
