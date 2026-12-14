@@ -29,6 +29,8 @@ qubit-budget = { version = "0.10", features = ["json"] }
 可选 feature 为 `json`、`big-integer`、`big-decimal`（会同时启用
 `big-integer`）和 `time`。最低支持 Rust 1.94。
 
+在源码检出目录运行测试需要 Rust 1.100.1，并将 rs-atomic 0.19 检出到相对 rs-budget 的 ../rs-atomic。库的最低支持版本为 Rust 1.94。
+
 ## 快速开始
 
 假设一次响应最多允许写出 8 字节。每接受一段内容，就向同一份预算记账；如果本次
