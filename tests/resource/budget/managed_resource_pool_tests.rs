@@ -11,14 +11,13 @@ use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::sync::Arc;
 use std::sync::Barrier;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::thread;
 
 use proptest::prelude::prop;
 use proptest::prelude::prop_assert;
 use proptest::prelude::prop_assert_eq;
 use proptest::prelude::proptest;
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_budget::InsufficientBudgetError;
 use qubit_budget::ManagedResourcePermit;
 use qubit_budget::ManagedResourcePool;
@@ -117,13 +116,13 @@ fn test_contending_acquisitions_preserve_capacity() {
             start.wait();
             let permit = match pool.try_acquire(1) {
                 Ok(permit) => {
-                    successes.fetch_add(1, Ordering::SeqCst);
-                    let current = held.fetch_add(1, Ordering::SeqCst) + 1;
-                    maximum_held.fetch_max(current, Ordering::SeqCst);
+                    successes.seq_cst().fetch_add(1);
+                    let current = held.seq_cst().fetch_add(1) + 1;
+                    maximum_held.seq_cst().fetch_max(current);
                     Some(permit)
                 }
                 Err(_) => {
-                    failures.fetch_add(1, Ordering::SeqCst);
+                    failures.seq_cst().fetch_add(1);
                     None
                 }
             };
@@ -132,17 +131,17 @@ fn test_contending_acquisitions_preserve_capacity() {
             let acquired_permit = permit.is_some();
             drop(permit);
             if acquired_permit {
-                held.fetch_sub(1, Ordering::SeqCst);
+                held.seq_cst().fetch_sub(1);
             }
         }));
     }
 
     start.wait();
     acquired.wait();
-    assert_eq!(successes.load(Ordering::SeqCst), CAPACITY);
-    assert_eq!(failures.load(Ordering::SeqCst), THREADS - CAPACITY);
-    assert_eq!(held.load(Ordering::SeqCst), CAPACITY);
-    assert!(maximum_held.load(Ordering::SeqCst) <= CAPACITY);
+    assert_eq!(successes.load_seq_cst(), CAPACITY);
+    assert_eq!(failures.load_seq_cst(), THREADS - CAPACITY);
+    assert_eq!(held.load_seq_cst(), CAPACITY);
+    assert!(maximum_held.load_seq_cst() <= CAPACITY);
     assert_eq!(pool.available(), 0);
     assert_eq!(pool.in_use(), CAPACITY);
 
@@ -150,7 +149,7 @@ fn test_contending_acquisitions_preserve_capacity() {
     for worker in workers {
         worker.join().expect("contention worker should finish");
     }
-    assert_eq!(held.load(Ordering::SeqCst), 0);
+    assert_eq!(held.load_seq_cst(), 0);
     assert_eq!(pool.available(), CAPACITY);
     assert_eq!(pool.in_use(), 0);
 }
