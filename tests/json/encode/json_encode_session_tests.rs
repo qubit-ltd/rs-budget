@@ -171,7 +171,10 @@ fn test_encode_attempt_output_failures_preserve_staged_usage() {
     attempt.commit().expect("staged value usage commits");
 
     assert_eq!(session.output_budget().expect("output budget").used(), 3);
-    assert_eq!(session.output_budget().expect("output budget").remaining(), 7);
+    assert_eq!(
+        session.output_budget().expect("output budget").remaining(),
+        7
+    );
     assert_eq!(session.value_budget().used_nodes(), Some(2));
     assert_eq!(session.value_budget().used_payload_bytes(), Some(5));
 }
