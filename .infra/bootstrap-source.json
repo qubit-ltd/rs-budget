@@ -3,7 +3,7 @@
     "rs-infra-ci": "sha256:2cc68b5ab050769382d7e9af468cb60b2261fb8e387d0ced9974c8d068964271",
     "rs-infra-dependency": "sha256:f3fb18133b20e07de228b7921592bf87e4164313a43aaea118df435d43b94149",
     "rs-infra-style": "sha256:f5ebba934dfcd04bb4b7a3847f27b8a73dcab28afbfe7cb2a9c2e884ebc4564c",
-    "rs-infra-tools": "sha256:169ec09ee4e67e3795dad738e381d982c953069b1672241705d0fcd82fc354ac"
+    "rs-infra-tools": "sha256:c7736a1d4632f68ff19aff4a743a370cc498f31573139a70eaeb25ada234bb77"
   },
   "files": {
     ".infra/bin/align-ci.sh": {
@@ -136,7 +136,7 @@
     },
     ".infra/tools/defaults.toml": {
       "executable": false,
-      "sha256": "2555acf377db7287b405d1986f292a981bd343fdeb374c069610e50904ee6815"
+      "sha256": "4efbcac8b742e2023f5209b2eaa1af6e72f764632379a87708bcc3ac164e4d73"
     },
     "update-infra.sh": {
       "executable": true,
