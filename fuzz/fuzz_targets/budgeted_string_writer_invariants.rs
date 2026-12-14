@@ -10,6 +10,7 @@
 use std::io::Write as _;
 
 use libfuzzer_sys::fuzz_target;
+use qubit_budget::BudgetedStringError;
 use qubit_budget::ResourceBudget;
 
 const MAX_INPUT_LEN: usize = 4 * 1024;
@@ -28,11 +29,20 @@ fuzz_target!(|data: &[u8]| {
     });
     match result {
         Ok(output) => {
-            assert!(std::str::from_utf8(output.as_bytes()).is_ok());
-            assert_eq!(budget.used(), output.len() as u64);
+            assert_eq!(output.as_bytes(), payload);
+            assert!(std::str::from_utf8(payload).is_ok());
+            assert_eq!(budget.used(), payload.len() as u64);
             assert!(budget.used() <= maximum);
         }
-        Err(_) => {
+        Err(error) if payload.len() as u64 > maximum => {
+            assert!(matches!(error, BudgetedStringError::Budget(_)));
+            assert_eq!(budget.used(), 0);
+            assert_eq!(budget.remaining(), maximum);
+        }
+        Err(error) => {
+            assert!(payload.len() as u64 <= maximum);
+            assert!(std::str::from_utf8(payload).is_err());
+            assert!(matches!(error, BudgetedStringError::InvalidUtf8(_)));
             assert_eq!(budget.used(), 0);
             assert_eq!(budget.remaining(), maximum);
         }

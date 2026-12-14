@@ -95,7 +95,15 @@ proptest! {
         for requested in requests {
             let before = budget.remaining();
             let result = budget.try_consume(requested);
-            if result.is_err() {
+            if requested <= before {
+                prop_assert!(result.is_ok());
+                prop_assert_eq!(budget.remaining(), before - requested);
+            } else {
+                let error = result.expect_err("a request above the balance must be refused");
+                prop_assert_eq!(error.resource(), &TestResource::Bytes);
+                prop_assert_eq!(error.limit(), maximum);
+                prop_assert_eq!(error.remaining(), before);
+                prop_assert_eq!(error.requested(), requested);
                 prop_assert_eq!(budget.remaining(), before);
             }
             prop_assert!(budget.remaining() <= maximum);
