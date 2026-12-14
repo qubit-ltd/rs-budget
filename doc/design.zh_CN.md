@@ -83,9 +83,10 @@ output prefix。需要更宽业务事务的适配层必须自行提供对应边�
 `MeasuredBudgetError` 承载。资源池归还、预算组、字符串生成和时钟截止时间各自保留
 对应的结构化上下文。
 
-当测量值超出公开数量类型可表示的范围时，`QuantityMeasurement::AtLeastU64` 会报告已经
-证明的下界，不会把下界伪装成原始精确值。调用方应检查该 variant 及其 `target()` 类型，
-并按下界而非精确测量解释数值。
+`Observation::Exact` 表示观测值精确已知；`Observation::AtLeast` 表示只知道一个下界。
+`QuantityMeasurement::AtLeastU64` 在转换原生测量值时也会保留已证明的下界。例如，
+`1 << 256` 的已证明下界是 65 位，而实际值是 78 位。若下界本身超出目标数量类型，
+转换会返回错误；检查 `QuantityConversionError` 的 `target()` 以确定该类型。不要把下界当作精确观测。
 
 多个检查可能同时失败时，检查顺序属于稳定契约：
 
@@ -97,6 +98,10 @@ output prefix。需要更宽业务事务的适配层必须自行提供对应边�
 
 下游应检查类型化 accessor 和错误 variant，不应解析 `Display` 文本；显示文本只用于
 诊断，不是稳定的传输格式。
+
+遍历 JSON 容器时，每个直接子项加入前都调用 `check_container_count` 检查预计总数；
+`commit` 不会推断遗漏的计数。未配置的维度跳过转换。若配置了累计 payload 上限，
+`check_point` 也可能需要转换 payload 字节：有对应点上限时使用点资源，否则使用 payload 资源。
 
 ## 并发与资源池恢复
 

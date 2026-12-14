@@ -325,6 +325,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+遍历容器时，每个直接子项加入前都调用 `check_container_count`。它检查预计的累计数量；`commit` 不会推断或补记遗漏的数量。未配置的维度会跳过转换。若配置了累计 payload 上限，`check_point` 仍可能转换 payload 字节：存在对应点上限时优先使用点资源；否则使用 payload 资源。
+
 遍历对象时先准入一次对象，再检查即将加入的条目数，最后准入键和值；不要重复准入对象：
 
 ```rust
@@ -438,8 +440,7 @@ I/O 失败本身不会毒化 value transaction；已经接受的 I/O 计费和 o
 包含式上限；`InsufficientBudgetError` 提供 `limit`、`remaining`、`requested`；
 `ResourceReleaseError` 表示不合法的资源池归还。原生 `usize` 和 `u64` 测量 API 在
 无法精确转换到 `Q` 时返回 `MeasuredBudgetError`，不要先强制转换并截断。
-`QuantityMeasurement::AtLeastU64` 表示已证明的下界，不代表原始精确值；同时应检查
-`target()` 了解拒绝该值的窄数量类型。
+`Observation::Exact` 表示精确观测，`Observation::AtLeast` 仅记录下界。`QuantityMeasurement::AtLeastU64` 在转换原生值时也会保留已证明的下界。对于 `1 << 256`，下界为 65 位，实际值为 78 位。若下界本身也无法由目标类型表示，转换会报错；检查 `QuantityConversionError` 的 `target()` 可了解拒绝它的数量类型。
 
 ## 排障
 
