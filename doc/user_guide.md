@@ -349,6 +349,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+For container traversal, call `check_container_count` before each direct child. It checks the prospective total count; `commit` does not infer or fill in a missing count. An unconfigured dimension skips conversion. `check_point` may still convert payload bytes when a cumulative payload limit is configured: point-resource conversion has precedence when that point limit exists; otherwise the payload resource is selected.
+
 For object traversal, admit the object once, check its prospective entry count, then admit its key and value without admitting another object:
 
 ```rust
@@ -470,9 +472,7 @@ reports an observed value and inclusive maximum; `InsufficientBudgetError`
 reports `limit`, `remaining`, and `requested`; `ResourceReleaseError` reports
 an invalid pool release. Native `usize` and `u64` measurement APIs return
 `MeasuredBudgetError` when conversion to `Q` is not exact—do not cast and
-truncate first. `QuantityMeasurement::AtLeastU64` reports a proven lower bound
-when the original value cannot fit the narrow quantity; it does not claim an
-exact measurement.
+truncate first. `Observation::Exact` means an exact observation, while `Observation::AtLeast` records only a lower bound. `QuantityMeasurement::AtLeastU64` likewise preserves a proven lower bound when converting a native value. For `1 << 256`, the bound is 65 bits but the actual value is 78 bits. If even the lower bound cannot fit, conversion returns an error; inspect `target()` on `QuantityConversionError` to see the rejected quantity type.
 
 ## Troubleshooting
 

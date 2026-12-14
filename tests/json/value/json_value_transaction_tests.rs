@@ -108,6 +108,43 @@ fn test_check_container_count_rejects_next_item_without_mutation() {
     assert_eq!(budget.used_nodes(), Some(0));
 }
 
+/// Verifies a zero item limit rejects and poisons on the first manually counted child.
+#[test]
+fn test_check_container_count_zero_limit_rejects_first_child_and_dirties_transaction() {
+    let mut budget = JsonValueLimits::<JsonResource, usize>::builder()
+        .max_sequence_items(0)
+        .max_nodes(4)
+        .build()
+        .budget();
+    let mut transaction = budget.transaction();
+    let error = transaction
+        .check_container_count(JsonContainerKind::Sequence, 1)
+        .expect_err("the first child exceeds a zero item limit");
+    assert_eq!(error.resource(), &JsonResource::SequenceItems);
+    assert_eq!(transaction.used_nodes(), Some(0));
+    let commit_error = transaction
+        .commit()
+        .expect_err("failed count check poisons commit");
+    assert_eq!(commit_error.resource(), error.resource());
+    assert_eq!(budget.used_nodes(), Some(0));
+}
+
+/// Verifies a measured sequence also rejects its first child at a zero item limit.
+#[test]
+fn test_admit_sequence_zero_limit_rejects_first_child() {
+    let mut budget = JsonValueLimits::<JsonResource, usize>::builder()
+        .max_sequence_items(0)
+        .max_nodes(4)
+        .build()
+        .budget();
+    let mut transaction = budget.transaction();
+    let error = transaction
+        .try_admit(JsonMeasurement::Array { depth: 1, items: 1 })
+        .expect_err("the measured sequence exceeds a zero item limit");
+    assert_eq!(error.resource(), &JsonResource::SequenceItems);
+    assert_eq!(budget.used_nodes(), Some(0));
+}
+
 /// Verifies prospective map checks use the object-entry resource limit.
 #[test]
 fn test_check_container_count_rejects_next_map_entry() {

@@ -98,10 +98,14 @@ Errors preserve resource identity and exact measurements. Point checks use
 by `MeasuredBudgetError`. Pool release, grouped charges, string rendering and
 clock deadlines retain their own structured context.
 
-When a measurement is wider than the public quantity type can represent,
-`QuantityMeasurement::AtLeastU64` reports a proven lower bound instead of
-claiming that the original measurement was exact. Callers should inspect the
-variant and its `target()` type rather than treating the lower bound as exact.
+`Observation::Exact` means the observed value is known exactly;
+`Observation::AtLeast` means only a lower bound is known. Likewise,
+`QuantityMeasurement::AtLeastU64` preserves a proven lower bound when converting
+a native measurement. For example, `1 << 256` has a proven lower bound of 65
+bits, while the actual value has 78 bits. A lower bound too large for the
+target quantity produces a conversion error; inspect `target()` on
+`QuantityConversionError` to identify that quantity type. Do not treat a lower
+bound as an exact observation.
 
 When several checks could fail, their order is part of the contract:
 
@@ -115,6 +119,12 @@ When several checks could fail, their order is part of the contract:
 
 Downstream code should inspect typed accessors and variants rather than parse
 `Display` text, whose wording is diagnostic rather than a wire format.
+
+For JSON container traversal, call `check_container_count` before each direct
+child to check the prospective total. `commit` does not infer omitted counts.
+An unconfigured dimension skips conversion. A configured cumulative payload
+limit may still require `check_point` to convert payload bytes; conversion uses
+the point resource when that point limit exists, otherwise the payload resource.
 
 ## Concurrency and pool recovery
 

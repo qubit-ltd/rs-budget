@@ -316,6 +316,17 @@ fn test_check_payload_only_conversion_reports_payload_resource() {
     ));
 }
 
+/// Verifies payload configuration can drive a representable point conversion.
+#[test]
+fn test_check_point_uses_cumulative_payload_configuration_for_conversion() {
+    let limits = JsonValueLimits::<JsonResource, u8>::builder()
+        .payload_bytes_limit(ResourceLimit::new(JsonResource::PayloadBytes, 1))
+        .build();
+    limits
+        .check_point(JsonMeasurement::String { depth: 0, bytes: usize::from(u8::MAX) })
+        .expect("255 is representable even when only cumulative payload is configured");
+}
+
 /// Verifies point limits select their resource before cumulative payload
 /// limits.
 #[test]
