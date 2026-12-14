@@ -7,9 +7,9 @@
 // =============================================================================
 //! Defines direction-independent limits for JSON values.
 
+use super::internal::PreparedJsonAdmission;
 use super::JsonValueBudget;
 use super::JsonValueLimitsBuilder;
-use super::internal::PreparedJsonAdmission;
 use crate::json::JsonMeasurement;
 use crate::json::JsonResource;
 use crate::resource::MeasuredBudgetError;
@@ -288,7 +288,12 @@ where
     /// The measurement is converted only for configured dimensions, then
     /// checked in conversion, depth, and variant-specific point-limit order.
     /// Cumulative limits such as `max_nodes` and `max_payload_bytes` are not
-    /// charged or checked by this method.
+    /// charged or checked by this method. However, a configured cumulative
+    /// payload limit can require conversion of the payload measurement here.
+    /// When a corresponding point limit exists, its resource identifies a
+    /// conversion error; otherwise the payload-limit resource is used.
+    /// Cumulative admission performs the payload upper-bound and remaining-
+    /// capacity comparison.
     ///
     /// Returns conversion or point-limit errors retaining their associated
     /// resource identity.
