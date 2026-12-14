@@ -26,6 +26,10 @@ use crate::resource::ResourceQuantity;
 /// first error, and [`Self::commit`] returns that error without publishing any
 /// staged state. Returning an admission error with `?` therefore drops the
 /// transaction and publishes none of its staged state.
+/// Only dimensions with configured limits are converted and checked; an
+/// unconfigured dimension skips conversion. Successful node admissions update
+/// the transaction's working snapshot and become visible in the target budget
+/// only after [`Self::commit`] succeeds.
 ///
 /// # Type Parameters
 ///
@@ -126,13 +130,18 @@ where
 
     /// Stages one native JSON measurement when all applicable limits allow it.
     ///
+    /// Only dimensions with configured limits are converted and checked.
     /// Point limits are checked before cumulative node and payload capacity.
     /// Within cumulative accounting, node capacity is checked before payload.
+    /// Successful node admissions update this transaction's working snapshot;
+    /// [`Self::commit`] publishes that snapshot to the target budget.
     ///
-    /// Returns conversion, point-limit, or cumulative-budget errors with their
-    /// configured resource identity. Any error leaves this transaction's
-    /// working state unchanged, poisons the transaction, and does not affect
-    /// the committed budget.
+    /// Returns a quantity conversion, point-limit, or cumulative-budget error
+    /// with its configured resource identity. Any error leaves this
+    /// transaction's working state unchanged, poisons the transaction, and
+    /// does not affect the committed budget. Later admissions and `commit`
+    /// return the first error. Dropping the transaction without committing
+    /// discards successful staged node admissions.
     ///
     /// # Parameters
     ///

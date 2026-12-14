@@ -440,7 +440,7 @@ I/O 失败本身不会毒化 value transaction；已经接受的 I/O 计费和 o
 包含式上限；`InsufficientBudgetError` 提供 `limit`、`remaining`、`requested`；
 `ResourceReleaseError` 表示不合法的资源池归还。原生 `usize` 和 `u64` 测量 API 在
 无法精确转换到 `Q` 时返回 `MeasuredBudgetError`，不要先强制转换并截断。
-`Observation::Exact` 表示精确观测，`Observation::AtLeast` 仅记录下界。`QuantityMeasurement::AtLeastU64` 在转换原生值时也会保留已证明的下界。对于 `1 << 256`，下界为 65 位，实际值为 78 位。若下界本身也无法由目标类型表示，转换会报错；检查 `QuantityConversionError` 的 `target()` 可了解拒绝它的数量类型。
+`Observation::Exact` 表示精确观测，`Observation::AtLeast` 仅记录下界。`QuantityMeasurement::AtLeastU64` 在转换原生值时也会保留已证明的下界。对于 `1 << 256`，二进制幅值位数是 257，十进制显著位数是 78；65 是其十进制位数的下界。下界 4097 无法由 `u8` 表示，因此转换会返回数量错误。`BudgetError::exact_observed()` 仅在单点观测精确时返回值；观测为下界或累计预算失败时返回 `None`。`observed_lower_bound()` 在单点失败时返回值，累计预算失败时返回 `None`。`LimitExceededError::exact_observed()` 同样仅在单点观测精确时返回值，而其 `observed_lower_bound()` 返回精确值或已证明的下界。`MeasuredBudgetError::quantity_error()` 在数量转换失败时返回 `QuantityConversionError`，预算失败时返回 `None`；其 `target()` 返回所选资源数量类型名称。
 
 ## 排障
 
