@@ -67,10 +67,7 @@ fn document_snippets(document: &str, name: &str) -> Vec<(usize, String)> {
                 current = Some((next_index, "```".to_owned(), String::new()));
                 next_index += 1;
             } else if info.starts_with("rust") {
-                panic!(
-                    "{name}: unsupported Rust fence mode at line {}: {info}",
-                    line_index + 1
-                );
+                panic!("{name}: unsupported Rust fence mode at line {}: {info}", line_index + 1);
             }
         }
     }
@@ -91,12 +88,7 @@ fn parse_manifest(root: &Path) -> Vec<Snippet> {
             continue;
         }
         let fields = line.split('\t').collect::<Vec<_>>();
-        assert_eq!(
-            fields.len(),
-            4,
-            "fixture line {} must have four fields",
-            line_index + 1
-        );
+        assert_eq!(fields.len(), 4, "fixture line {} must have four fields", line_index + 1);
         let document = fields[0];
         assert!(DOCUMENTS.contains(&document), "unknown document {document}");
         let index = fields[1]
@@ -108,17 +100,12 @@ fn parse_manifest(root: &Path) -> Vec<Snippet> {
             fields[2].split(',').map(str::to_owned).collect()
         };
         assert!(
-            features
-                .iter()
-                .all(|feature| matches!(feature.as_str(), "json")),
+            features.iter().all(|feature| matches!(feature.as_str(), "json")),
             "unsupported documentation feature list on line {}",
             line_index + 1
         );
         assert_eq!(fields[3], "run", "only executable snippets are supported");
-        assert!(
-            seen.insert((document.to_owned(), index)),
-            "duplicate fixture row"
-        );
+        assert!(seen.insert((document.to_owned(), index)), "duplicate fixture row");
         let source = fs::read_to_string(root.join(document)).expect("read listed document");
         let extracted = document_snippets(&source, document);
         let snippet = extracted
@@ -151,13 +138,7 @@ fn parse_manifest(root: &Path) -> Vec<Snippet> {
 fn heading_slug(heading: &str) -> String {
     let mut slug = String::new();
     let mut dash_pending = false;
-    for character in heading
-        .trim()
-        .trim_start_matches('#')
-        .trim()
-        .to_lowercase()
-        .chars()
-    {
+    for character in heading.trim().trim_start_matches('#').trim().to_lowercase().chars() {
         if character.is_alphanumeric() || character == '_' || character == '-' {
             if dash_pending && !slug.is_empty() && !slug.ends_with('-') {
                 slug.push('-');
@@ -208,20 +189,12 @@ fn check_relative_links(root: &Path, document_name: &str) {
             }
             continue;
         }
-        let linked = document_path
-            .parent()
-            .unwrap()
-            .join(path_part.replace("%20", " "));
+        let linked = document_path.parent().unwrap().join(path_part.replace("%20", " "));
         assert!(
             linked.exists(),
             "{document_name}:{line_number}: missing local target {path_part}"
         );
-        if !fragment.is_empty()
-            && linked.is_file()
-            && linked
-                .extension()
-                .is_some_and(|extension| extension == "md")
-        {
+        if !fragment.is_empty() && linked.is_file() && linked.extension().is_some_and(|extension| extension == "md") {
             let linked_document = fs::read_to_string(&linked).expect("read linked markdown target");
             let linked_headings = linked_document
                 .lines()
@@ -252,10 +225,7 @@ fn regexless_links(document: &str) -> Vec<(usize, String)> {
         while let Some(open) = rest.find("](") {
             let after = &rest[open + 2..];
             if let Some(close) = after.find(')') {
-                links.push((
-                    line_index + 1,
-                    after[..close].trim_matches(['<', '>']).to_owned(),
-                ));
+                links.push((line_index + 1, after[..close].trim_matches(['<', '>']).to_owned()));
                 rest = &after[close + 1..];
             } else {
                 break;
@@ -269,10 +239,7 @@ fn regexless_links(document: &str) -> Vec<(usize, String)> {
 #[derive(Debug)]
 enum RunFailure {
     Prepare(String),
-    Compile {
-        diagnostic: String,
-        compiler_ran: bool,
-    },
+    Compile { diagnostic: String, compiler_ran: bool },
     Execute(String),
 }
 
@@ -420,10 +387,7 @@ impl JsonParser<'_> {
                     return Ok(Json::Object(fields));
                 }
                 _ => {
-                    return Err(format!(
-                        "expected comma or object end at byte {}",
-                        self.offset
-                    ));
+                    return Err(format!("expected comma or object end at byte {}", self.offset));
                 }
             }
         }
@@ -447,10 +411,7 @@ impl JsonParser<'_> {
                     return Ok(Json::Array(values));
                 }
                 _ => {
-                    return Err(format!(
-                        "expected comma or array end at byte {}",
-                        self.offset
-                    ));
+                    return Err(format!("expected comma or array end at byte {}", self.offset));
                 }
             }
         }
@@ -522,8 +483,7 @@ impl JsonParser<'_> {
             .input
             .get(self.offset..end)
             .ok_or_else(|| "short Unicode escape".to_owned())?;
-        let value =
-            u32::from_str_radix(digits, 16).map_err(|_| "invalid Unicode escape".to_owned())?;
+        let value = u32::from_str_radix(digits, 16).map_err(|_| "invalid Unicode escape".to_owned())?;
         self.offset = end;
         Ok(value)
     }
@@ -561,10 +521,10 @@ fn verify_reachable_identities(
     parent_lock: &str,
     fixture_lock: &str,
 ) -> Result<(), RunFailure> {
-    let parent = Json::parse(parent)
-        .map_err(|error| RunFailure::Prepare(format!("parse parent cargo metadata: {error}")))?;
-    let fixture = Json::parse(fixture)
-        .map_err(|error| RunFailure::Prepare(format!("parse fixture cargo metadata: {error}")))?;
+    let parent =
+        Json::parse(parent).map_err(|error| RunFailure::Prepare(format!("parse parent cargo metadata: {error}")))?;
+    let fixture =
+        Json::parse(fixture).map_err(|error| RunFailure::Prepare(format!("parse fixture cargo metadata: {error}")))?;
     let parent_packages = metadata_packages(&parent)?;
     let fixture_packages = metadata_packages(&fixture)?;
     let fixture_ids = reachable_package_ids(&fixture)?;
@@ -574,19 +534,14 @@ fn verify_reachable_identities(
         .get("resolve")
         .and_then(|resolve| resolve.get("root"))
         .and_then(Json::as_str)
-        .ok_or_else(|| {
-            RunFailure::Prepare("fixture metadata has no resolve.root package ID".to_owned())
-        })?;
+        .ok_or_else(|| RunFailure::Prepare("fixture metadata has no resolve.root package ID".to_owned()))?;
     let fixture_root = fixture_packages.get(fixture_root_id).ok_or_else(|| {
         RunFailure::Prepare(format!(
             "fixture resolve.root package is missing from metadata: {fixture_root_id}"
         ))
     })?;
-    let fixture_root_lock_identity = fixture_lock_checksums.get(&(
-        fixture_root.name.clone(),
-        fixture_root.version.clone(),
-        None,
-    ));
+    let fixture_root_lock_identity =
+        fixture_lock_checksums.get(&(fixture_root.name.clone(), fixture_root.version.clone(), None));
     if fixture_root.name != "budget-doc-fixture"
         || fixture_root.version != "0.0.0"
         || fixture_root.source.is_some()
@@ -620,11 +575,9 @@ fn verify_reachable_identities(
         })
         .collect::<BTreeSet<_>>();
     for id in fixture_ids {
-        let actual = fixture_packages.get(&id).ok_or_else(|| {
-            RunFailure::Prepare(format!(
-                "reachable fixture package is missing from metadata: {id}"
-            ))
-        })?;
+        let actual = fixture_packages
+            .get(&id)
+            .ok_or_else(|| RunFailure::Prepare(format!("reachable fixture package is missing from metadata: {id}")))?;
         if id == fixture_root_id {
             continue;
         }
@@ -652,11 +605,8 @@ fn verify_reachable_identities(
             source: None,
             checksum: None,
         });
-        let lock_checksum = fixture_lock_checksums.get(&(
-            actual.name.clone(),
-            actual.version.clone(),
-            actual.source.clone(),
-        ));
+        let lock_checksum =
+            fixture_lock_checksums.get(&(actual.name.clone(), actual.version.clone(), actual.source.clone()));
         let actual_checksum = lock_checksum.and_then(Clone::clone);
         let actual_matches_lock = lock_checksum.is_some();
         let parent_contains = parent_identities.contains(&(
@@ -692,13 +642,10 @@ fn metadata_packages(metadata: &Json) -> Result<BTreeMap<String, PackageIdentity
     let mut result = BTreeMap::new();
     for package in packages {
         let field = |name: &str| package.get(name).and_then(Json::as_str).map(str::to_owned);
-        let id = field("id")
-            .ok_or_else(|| RunFailure::Prepare("cargo metadata package has no id".to_owned()))?;
+        let id = field("id").ok_or_else(|| RunFailure::Prepare("cargo metadata package has no id".to_owned()))?;
         let identity = PackageIdentity {
-            name: field("name")
-                .ok_or_else(|| RunFailure::Prepare(format!("package {id} has no name")))?,
-            version: field("version")
-                .ok_or_else(|| RunFailure::Prepare(format!("package {id} has no version")))?,
+            name: field("name").ok_or_else(|| RunFailure::Prepare(format!("package {id} has no name")))?,
+            version: field("version").ok_or_else(|| RunFailure::Prepare(format!("package {id} has no version")))?,
             source: field("source"),
             checksum: field("checksum"),
         };
@@ -713,9 +660,7 @@ fn reachable_package_ids(metadata: &Json) -> Result<BTreeSet<String>, RunFailure
         .get("resolve")
         .and_then(|resolve| resolve.get("nodes"))
         .and_then(Json::as_array)
-        .ok_or_else(|| {
-            RunFailure::Prepare("cargo metadata has no resolved dependency nodes".to_owned())
-        })?;
+        .ok_or_else(|| RunFailure::Prepare("cargo metadata has no resolved dependency nodes".to_owned()))?;
     let mut ids = BTreeSet::new();
     for node in nodes {
         if let Some(id) = node.get("id").and_then(Json::as_str) {
@@ -732,11 +677,7 @@ fn lock_checksums(lock: &str) -> BTreeMap<(String, String, Option<String>), Opti
     let finish = |package: &BTreeMap<String, String>, result: &mut BTreeMap<_, _>| {
         if let (Some(name), Some(version)) = (package.get("name"), package.get("version")) {
             result.insert(
-                (
-                    name.clone(),
-                    version.clone(),
-                    package.get("source").cloned(),
-                ),
+                (name.clone(), version.clone(), package.get("source").cloned()),
                 package.get("checksum").cloned(),
             );
         }
@@ -745,10 +686,10 @@ fn lock_checksums(lock: &str) -> BTreeMap<(String, String, Option<String>), Opti
         if line == "[[package]]" {
             finish(&package, &mut result);
             package.clear();
-        } else if let Some((key, value)) = line.split_once(" = ") {
-            if matches!(key, "name" | "version" | "source" | "checksum") {
-                package.insert(key.to_owned(), value.trim_matches('"').to_owned());
-            }
+        } else if let Some((key, value)) = line.split_once(" = ")
+            && matches!(key, "name" | "version" | "source" | "checksum")
+        {
+            package.insert(key.to_owned(), value.trim_matches('"').to_owned());
         }
     }
     finish(&package, &mut result);
@@ -781,9 +722,7 @@ fn run_group(
     let fixture = tempfile::Builder::new()
         .prefix("片段-")
         .tempdir()
-        .map_err(|error| {
-            RunFailure::Prepare(format!("create temporary documentation fixture: {error}"))
-        })?;
+        .map_err(|error| RunFailure::Prepare(format!("create temporary documentation fixture: {error}")))?;
     let fixture_name = fixture
         .path()
         .file_name()
@@ -793,9 +732,8 @@ fn run_group(
         .filter(char::is_ascii_alphanumeric)
         .collect::<String>();
     let bins = fixture.path().join("src/bin");
-    fs::create_dir_all(&bins).map_err(|error| {
-        RunFailure::Prepare(format!("create snippet source directory: {error}"))
-    })?;
+    fs::create_dir_all(&bins)
+        .map_err(|error| RunFailure::Prepare(format!("create snippet source directory: {error}")))?;
     let feature_text = features
         .iter()
         .map(|feature| format!("{feature:?}"))
@@ -805,8 +743,7 @@ fn run_group(
         "[package]\nname=\"budget-doc-fixture\"\nversion=\"0.0.0\"\nedition=\"2024\"\n[workspace]\n[dependencies]\nqubit-budget={{path={:?},default-features=false,features=[{}]}}\n",
         root, feature_text,
     );
-    fs::write(fixture.path().join("Cargo.toml"), manifest)
-        .map_err(|error| RunFailure::Prepare(error.to_string()))?;
+    fs::write(fixture.path().join("Cargo.toml"), manifest).map_err(|error| RunFailure::Prepare(error.to_string()))?;
     fs::copy(
         root.join("rust-toolchain.toml"),
         fixture.path().join("rust-toolchain.toml"),
@@ -815,16 +752,15 @@ fn run_group(
     // Keep Cargo's per-project configuration identical while placing the
     // fixture outside the repository tree.
     if let Ok(config) = fs::read(root.join(".cargo/config.toml")) {
-        fs::create_dir_all(fixture.path().join(".cargo"))
-            .map_err(|error| RunFailure::Prepare(error.to_string()))?;
+        fs::create_dir_all(fixture.path().join(".cargo")).map_err(|error| RunFailure::Prepare(error.to_string()))?;
         fs::write(fixture.path().join(".cargo/config.toml"), config)
             .map_err(|error| RunFailure::Prepare(error.to_string()))?;
     }
 
     // Start from the tested package's lock snapshot and add only the isolated
     // fixture root. The dependency records remain those selected by that lock.
-    let parent_lock_bytes = fs::read(root.join("Cargo.lock"))
-        .map_err(|error| RunFailure::Prepare(error.to_string()))?;
+    let parent_lock_bytes =
+        fs::read(root.join("Cargo.lock")).map_err(|error| RunFailure::Prepare(error.to_string()))?;
     let parent_lock_text = String::from_utf8_lossy(&parent_lock_bytes);
     let parent_lock = lock_as_dependency(
         &parent_lock_text,
@@ -846,10 +782,7 @@ fn run_group(
             snippet.index
         );
         assert!(
-            !snippet
-                .source
-                .lines()
-                .any(|line| line.trim_start().starts_with("# ")),
+            !snippet.source.lines().any(|line| line.trim_start().starts_with("# ")),
             "{} Rust block {} must not contain hidden lines",
             snippet.document,
             snippet.index
@@ -873,11 +806,7 @@ fn run_group(
         ])
         .current_dir(root)
         .output()
-        .map_err(|error| {
-            RunFailure::Prepare(format!(
-                "could not inspect parent dependency snapshot: {error}"
-            ))
-        })?;
+        .map_err(|error| RunFailure::Prepare(format!("could not inspect parent dependency snapshot: {error}")))?;
     if !snapshot.status.success() {
         return Err(RunFailure::Prepare(format!(
             "parent dependency snapshot failed: {}",
@@ -888,11 +817,7 @@ fn run_group(
         .args(["metadata", "--offline", "--format-version", "1"])
         .current_dir(fixture.path())
         .output()
-        .map_err(|error| {
-            RunFailure::Prepare(format!(
-                "could not inspect fixture dependency graph: {error}"
-            ))
-        })?;
+        .map_err(|error| RunFailure::Prepare(format!("could not inspect fixture dependency graph: {error}")))?;
     if !fixture_metadata.status.success() {
         return Err(RunFailure::Prepare(format!(
             "fixture dependency graph failed: {}",
@@ -908,9 +833,7 @@ fn run_group(
         &parent_lock_text,
         &derived_lock_text,
     )?;
-    if fs::read(root.join("Cargo.lock")).map_err(|error| RunFailure::Prepare(error.to_string()))?
-        != parent_lock_bytes
-    {
+    if fs::read(root.join("Cargo.lock")).map_err(|error| RunFailure::Prepare(error.to_string()))? != parent_lock_bytes {
         return Err(RunFailure::Prepare(
             "parent Cargo.lock bytes changed during dependency verification".to_owned(),
         ));
@@ -920,8 +843,7 @@ fn run_group(
     // All feature-matrix test processes share this Cargo target directory.
     // Cargo serializes builds that use one target directory, while unique bin
     // names keep one fixture from replacing another fixture's executable.
-    let fallback_target =
-        tempfile::tempdir().map_err(|error| RunFailure::Prepare(error.to_string()))?;
+    let fallback_target = tempfile::tempdir().map_err(|error| RunFailure::Prepare(error.to_string()))?;
     let inherited_target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from);
     let target = match inherited_target {
         Some(path) if path.is_absolute() => path,
@@ -931,13 +853,7 @@ fn run_group(
         None => fallback_target.path().to_path_buf(),
     };
     let output = std::process::Command::new("cargo")
-        .args([
-            "build",
-            "--locked",
-            "--offline",
-            "--bins",
-            "--message-format=json",
-        ])
+        .args(["build", "--locked", "--offline", "--bins", "--message-format=json"])
         .current_dir(fixture.path())
         .env("CARGO_TARGET_DIR", &target)
         .output()
@@ -985,12 +901,9 @@ fn run_group(
                     .is_some_and(|spans| {
                         spans.iter().any(|span| {
                             span.get("is_primary").and_then(Json::as_bool) == Some(true)
-                                && span.get("file_name").and_then(Json::as_str)
-                                    == Some(source_path.as_str())
-                                && span.get("line_start").and_then(Json::as_number)
-                                    == Some(source_line)
-                                && span.get("column_start").and_then(Json::as_number)
-                                    == Some(source_column)
+                                && span.get("file_name").and_then(Json::as_str) == Some(source_path.as_str())
+                                && span.get("line_start").and_then(Json::as_number) == Some(source_line)
+                                && span.get("column_start").and_then(Json::as_number) == Some(source_column)
                         })
                     });
                 intended_diagnostic |= target_name == Some(binaries[binary_index].as_str())
@@ -1021,9 +934,7 @@ fn run_group(
             "fixture Cargo.lock changed after dependency verification".to_owned(),
         ));
     }
-    if fs::read(root.join("Cargo.lock")).map_err(|error| RunFailure::Prepare(error.to_string()))?
-        != parent_lock_bytes
-    {
+    if fs::read(root.join("Cargo.lock")).map_err(|error| RunFailure::Prepare(error.to_string()))? != parent_lock_bytes {
         return Err(RunFailure::Prepare(
             "parent Cargo.lock bytes changed during snippet build".to_owned(),
         ));
@@ -1034,21 +945,13 @@ fn run_group(
                 Ok(())
             } else {
                 Err(RunFailure::Compile {
-                    diagnostic: format!(
-                        "{}\n{}",
-                        diagnostics,
-                        String::from_utf8_lossy(&output.stderr)
-                    ),
+                    diagnostic: format!("{}\n{}", diagnostics, String::from_utf8_lossy(&output.stderr)),
                     compiler_ran,
                 })
             };
         }
         return Err(RunFailure::Compile {
-            diagnostic: format!(
-                "{}\n{}",
-                diagnostics,
-                String::from_utf8_lossy(&output.stderr)
-            ),
+            diagnostic: format!("{}\n{}", diagnostics, String::from_utf8_lossy(&output.stderr)),
             compiler_ran,
         });
     }
@@ -1064,14 +967,12 @@ fn run_group(
             diagnostic: format!("Cargo emitted no executable artifact for unique bin {binary}"),
             compiler_ran,
         })?;
-        let result = std::process::Command::new(executable)
-            .output()
-            .map_err(|error| {
-                RunFailure::Execute(format!(
-                    "{}#{}: failed to launch executable: {error}",
-                    snippet.document, snippet.index
-                ))
-            })?;
+        let result = std::process::Command::new(executable).output().map_err(|error| {
+            RunFailure::Execute(format!(
+                "{}#{}: failed to launch executable: {error}",
+                snippet.document, snippet.index
+            ))
+        })?;
         match expectation {
             Expectation::Run if !result.status.success() => {
                 return Err(RunFailure::Execute(format!(
@@ -1083,8 +984,7 @@ fn run_group(
                 )));
             }
             Expectation::RuntimeFailure { marker }
-                if result.status.success()
-                    || !String::from_utf8_lossy(&result.stderr).contains(marker) =>
+                if result.status.success() || !String::from_utf8_lossy(&result.stderr).contains(marker) =>
             {
                 return Err(RunFailure::Execute(format!(
                     "{}#{} did not fail with marker {marker:?}: exit {:?}, stderr {}",
@@ -1171,14 +1071,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fixture-checksum"
 "#;
 
-    let failure =
-        verify_reachable_identities(parent_metadata, fixture_metadata, parent_lock, fixture_lock)
-            .expect_err("same-name non-root package must not inherit the fixture root exemption");
+    let failure = verify_reachable_identities(parent_metadata, fixture_metadata, parent_lock, fixture_lock)
+        .expect_err("same-name non-root package must not inherit the fixture root exemption");
     let description = failure.description();
-    assert!(
-        description.contains("dependency identity mismatch"),
-        "{description}"
-    );
+    assert!(description.contains("dependency identity mismatch"), "{description}");
     assert!(description.contains("parent-checksum"), "{description}");
     assert!(description.contains("fixture-checksum"), "{description}");
 }
@@ -1191,20 +1087,14 @@ fn test_cargo_json_decodes_utf8_and_unicode_escaped_artifact_paths() {
             "{{\"reason\":\"compiler-artifact\",\"target\":{{\"name\":\"example\",\"kind\":[\"bin\"]}},\"executable\":\"{encoded_path}\"}}"
         );
         let json = Json::parse(&event).expect("parse Cargo JSON event");
-        assert_eq!(
-            json.get("reason").and_then(Json::as_str),
-            Some("compiler-artifact")
-        );
+        assert_eq!(json.get("reason").and_then(Json::as_str), Some("compiler-artifact"));
         assert_eq!(
             json.get("target")
                 .and_then(|target| target.get("name"))
                 .and_then(Json::as_str),
             Some("example")
         );
-        assert_eq!(
-            json.get("executable").and_then(Json::as_str),
-            Some("/tmp/片段/main")
-        );
+        assert_eq!(json.get("executable").and_then(Json::as_str), Some("/tmp/片段/main"));
     }
 }
 
@@ -1215,10 +1105,7 @@ fn test_documentation_rust_blocks_build_and_run_verbatim() {
     let snippets = parse_manifest(&root);
     let mut groups: BTreeMap<Vec<String>, Vec<Snippet>> = BTreeMap::new();
     for snippet in snippets {
-        groups
-            .entry(snippet.features.clone())
-            .or_default()
-            .push(snippet);
+        groups.entry(snippet.features.clone()).or_default().push(snippet);
     }
     for (features, snippets) in groups {
         run_group(&root, &features, &snippets, Expectation::Run)
@@ -1230,8 +1117,8 @@ fn test_documentation_rust_blocks_build_and_run_verbatim() {
 #[test]
 fn test_documentation_runner_rejects_compile_and_runtime_mutations() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let guide = fs::read_to_string(root.join("doc/user_guide.md"))
-        .expect("read English guide for disposable mutations");
+    let guide =
+        fs::read_to_string(root.join("doc/user_guide.md")).expect("read English guide for disposable mutations");
     let duration = document_snippets(&guide, "doc/user_guide.md")
         .into_iter()
         .find(|(index, _)| *index == 4)
@@ -1242,10 +1129,7 @@ fn test_documentation_runner_rejects_compile_and_runtime_mutations() {
         "Result<(), Box<dyn std::error::Error>>",
         "Result<(), qubit_budget::InsufficientBudgetError<&'static str, u32>>",
     );
-    assert_ne!(
-        compile_mutation, duration,
-        "compile mutation must change the program"
-    );
+    assert_ne!(compile_mutation, duration, "compile mutation must change the program");
     run_group(
         &root,
         &[],
@@ -1304,10 +1188,7 @@ fn test_documentation_runner_rejects_compile_and_runtime_mutations() {
         "assert_eq!(attempts.used(), 1);",
         "assert_eq!(attempts.used(), 99, \"DOC_RUNTIME_NEGATIVE_MARKER\");",
     );
-    assert_ne!(
-        runtime_mutation, duration,
-        "runtime mutation must change the assertion"
-    );
+    assert_ne!(runtime_mutation, duration, "runtime mutation must change the assertion");
     let runtime_result = run_group(
         &root,
         &[],
