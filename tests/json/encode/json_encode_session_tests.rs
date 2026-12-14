@@ -8,6 +8,8 @@
 use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 
+use qubit_budget::BudgetError;
+use qubit_budget::MeasuredBudgetError;
 use qubit_budget::QuantityMeasurement;
 use qubit_budget::ResourceBudget;
 use qubit_budget::ResourceLimit;
@@ -101,16 +103,29 @@ fn test_encode_attempt_output_failures_preserve_staged_usage() {
     }
 
     let mut attempt = session.begin_value();
+    attempt
+        .try_admit(JsonMeasurement::String { depth: 1, bytes: 3 })
+        .expect("additional payload fits before output failures");
     let state_before_failures = (
+        attempt.output_budget().expect("output budget").used(),
         attempt.output_budget().expect("output budget").remaining(),
         attempt.used_nodes(),
         attempt.used_payload_bytes(),
     );
-    assert_eq!(state_before_failures, (7, Some(1), Some(2)));
+    assert_eq!(state_before_failures, (3, 7, Some(2), Some(5)));
 
     let capacity_error = attempt
         .try_consume_output_bytes(8)
         .expect_err("representable output exceeds remaining capacity");
+    assert!(matches!(
+        &capacity_error,
+        MeasuredBudgetError::Budget(BudgetError::Insufficient {
+            resource: JsonResource::OutputBytes,
+            limit: 10,
+            remaining: 7,
+            requested: 8,
+        })
+    ));
     assert_eq!(capacity_error.resource(), &JsonResource::OutputBytes);
     let capacity_error = capacity_error.budget_error().expect("budget failure");
     assert_eq!(capacity_error.remaining(), Some(7));
@@ -118,6 +133,7 @@ fn test_encode_attempt_output_failures_preserve_staged_usage() {
     assert_eq!(capacity_error.requested(), Some(8));
     assert_eq!(
         (
+            attempt.output_budget().expect("output budget").used(),
             attempt.output_budget().expect("output budget").remaining(),
             attempt.used_nodes(),
             attempt.used_payload_bytes(),
@@ -129,12 +145,20 @@ fn test_encode_attempt_output_failures_preserve_staged_usage() {
     let quantity_error = attempt
         .try_consume_output_bytes(256)
         .expect_err("output quantity cannot be represented by u8");
+    assert!(matches!(
+        &quantity_error,
+        MeasuredBudgetError::Quantity {
+            resource: JsonResource::OutputBytes,
+            ..
+        }
+    ));
     assert_eq!(quantity_error.resource(), &JsonResource::OutputBytes);
     let conversion = quantity_error.quantity_error().expect("quantity conversion failure");
     assert_eq!(conversion.target(), "u8");
     assert_eq!(conversion.measurement(), QuantityMeasurement::Usize(256));
     assert_eq!(
         (
+            attempt.output_budget().expect("output budget").used(),
             attempt.output_budget().expect("output budget").remaining(),
             attempt.used_nodes(),
             attempt.used_payload_bytes(),
@@ -143,13 +167,11 @@ fn test_encode_attempt_output_failures_preserve_staged_usage() {
         "quantity failure preserves output and staged value usage",
     );
 
-    attempt
-        .try_admit(JsonMeasurement::String { depth: 1, bytes: 3 })
-        .expect("value admission succeeds after output failures");
     assert_eq!((attempt.used_nodes(), attempt.used_payload_bytes()), (Some(2), Some(5)),);
     attempt.commit().expect("staged value usage commits");
 
     assert_eq!(session.output_budget().expect("output budget").used(), 3);
+    assert_eq!(session.output_budget().expect("output budget").remaining(), 7);
     assert_eq!(session.value_budget().used_nodes(), Some(2));
     assert_eq!(session.value_budget().used_payload_bytes(), Some(5));
 }
