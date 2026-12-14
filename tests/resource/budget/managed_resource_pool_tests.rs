@@ -14,6 +14,7 @@ use std::sync::mpsc;
 use std::sync::mpsc::RecvTimeoutError;
 use std::thread;
 use std::time::Duration;
+use std::time::Instant;
 
 use proptest::prelude::prop;
 use proptest::prelude::prop_assert;
@@ -189,9 +190,11 @@ fn run_contending_workers(
     let mut acquired = 0;
     let mut failed_acquisitions = 0;
     let mut ready_workers = 0;
+    let readiness_deadline = Instant::now() + WORKER_TIMEOUT;
     {
         for _ in 0..worker_count {
-            match report_rx.recv_timeout(WORKER_TIMEOUT) {
+            let remaining = readiness_deadline.saturating_duration_since(Instant::now());
+            match report_rx.recv_timeout(remaining) {
                 Ok(WorkerMessage::Ready(_)) => ready_workers += 1,
                 Ok(WorkerMessage::Acquired(index, _)) => {
                     first_failure = Some(format!(
