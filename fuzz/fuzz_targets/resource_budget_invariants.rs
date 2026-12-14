@@ -20,7 +20,13 @@ fuzz_target!(|data: &[u8]| {
         let requested = u64::from(chunk.first().copied().unwrap_or_default());
         let before = budget.remaining();
         let result = budget.try_consume(requested);
-        if result.is_err() {
+        if requested <= before {
+            assert!(result.is_ok());
+            assert_eq!(budget.remaining(), before - requested);
+        } else {
+            assert!(matches!(result, Err(error)
+                if error.resource() == &() && error.limit() == maximum
+                    && error.remaining() == before && error.requested() == requested));
             assert_eq!(budget.remaining(), before);
         }
         assert!(budget.remaining() <= maximum);
