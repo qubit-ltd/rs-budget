@@ -1,6 +1,6 @@
 [package]
 name = "qubit-budget"
-version = "0.10.6"
+version = "0.11.0"
 edition = "2024"
 rust-version = "1.100.1"
 autotests = false
@@ -8,7 +8,6 @@ authors = ["Haixing Hu <starfish.hu@gmail.com>"]
 license = "Apache-2.0"
 repository = "https://github.com/qubit-ltd/rs-budget"
 description = "Dependency-light resource limit and budget accounting primitives for Qubit Rust crates"
-homepage = "https://qubit-ltd.github.io/rs-budget/"
 documentation = "https://docs.rs/qubit-budget"
 readme = "README.md"
 keywords = ["budget", "limits", "resources", "qubit"]
@@ -41,18 +40,16 @@ bigdecimal = { version = "^0.4", optional = true }
 num-bigint = { version = "^0.4", optional = true }
 thiserror = "^2.0"
 
-qubit-clock = { version = "^0.13", optional = true }
+qubit-clock = { version = "^0.14", optional = true }
 
 [dev-dependencies]
-qubit-atomic = { version = "0.19", path = "../rs-atomic" }
 proptest = "^1.11"
 tempfile = "^3.27"
 
+qubit-atomic = "^0.19"
+
 [workspace]
 exclude = ["fuzz"]
-
-[workspace.metadata.rs-infra.path-dependencies]
-"../rs-atomic" = { git = "https://github.com/qubit-ltd/rs-atomic.git", branch = "main" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }
