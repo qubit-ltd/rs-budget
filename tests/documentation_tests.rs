@@ -713,6 +713,33 @@ enum Expectation {
 }
 
 #[cfg(not(miri))]
+fn target_platform(root: &Path) -> Result<String, RunFailure> {
+    if let Ok(target) = std::env::var("CARGO_BUILD_TARGET")
+        && !target.trim().is_empty()
+    {
+        return Ok(target);
+    }
+    let output = std::process::Command::new("cargo")
+        .arg("-vV")
+        .current_dir(root)
+        .output()
+        .map_err(|error| RunFailure::Prepare(format!("could not inspect Cargo host target: {error}")))?;
+    if !output.status.success() {
+        return Err(RunFailure::Prepare(format!(
+            "could not inspect Cargo host target: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )));
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .find_map(|line| line.strip_prefix("host:"))
+        .map(str::trim)
+        .filter(|host| !host.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| RunFailure::Prepare("cargo -vV output omitted host target".to_owned()))
+}
+
+#[cfg(not(miri))]
 fn run_group(
     root: &Path,
     features: &[String],
@@ -793,17 +820,25 @@ fn run_group(
         binaries.push(binary);
     }
 
-    // Resolve the parent and fixture from their lock snapshots, then compare
-    // complete identities only for packages reachable from this fixture.
-    let snapshot = std::process::Command::new("cargo")
-        .args([
-            "metadata",
-            "--locked",
-            "--offline",
-            "--format-version",
-            "1",
-            "--all-features",
-        ])
+    // Resolve the parent and fixture from their lock snapshots for the active
+    // target platform and snippet features, so offline matrix runs never need
+    // uncached optional or foreign-platform crates.
+    let platform = target_platform(root)?;
+    let mut snapshot_command = std::process::Command::new("cargo");
+    snapshot_command.args([
+        "metadata",
+        "--locked",
+        "--offline",
+        "--format-version",
+        "1",
+        "--filter-platform",
+        &platform,
+        "--no-default-features",
+    ]);
+    if !features.is_empty() {
+        snapshot_command.args(["--features", &features.join(",")]);
+    }
+    let snapshot = snapshot_command
         .current_dir(root)
         .output()
         .map_err(|error| RunFailure::Prepare(format!("could not inspect parent dependency snapshot: {error}")))?;
@@ -814,7 +849,14 @@ fn run_group(
         )));
     }
     let fixture_metadata = std::process::Command::new("cargo")
-        .args(["metadata", "--offline", "--format-version", "1"])
+        .args([
+            "metadata",
+            "--offline",
+            "--format-version",
+            "1",
+            "--filter-platform",
+            &platform,
+        ])
         .current_dir(fixture.path())
         .output()
         .map_err(|error| RunFailure::Prepare(format!("could not inspect fixture dependency graph: {error}")))?;
